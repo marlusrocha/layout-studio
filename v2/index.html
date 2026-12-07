@@ -164,7 +164,7 @@ function toolsUI(){historyUI();$('expand').classList.toggle('on',expanded);$('ex
 function viewport(){let h=window.visualViewport?.height||innerHeight;if(!document.activeElement?.matches('input:not([type=color]):not([type=file])'))baseHeight=Math.max(h,innerHeight);keyboard=h<baseHeight-100&&document.activeElement?.matches('input:not([type=color]):not([type=file])');document.body.classList.toggle('keyboard',!!keyboard);document.body.style.height=Math.round(h)+'px';fit();if(keyboard){window.scrollTo(0,0);document.documentElement.scrollTop=0}}
 function fit(){if(fullView){fitFull();return}let ws=$('workspace'),w=ws.clientWidth||innerWidth,available=document.body.clientHeight-$('selection').offsetHeight-document.querySelector('header').offsetHeight-document.querySelector('.toolbar').offsetHeight-$('nav').offsetHeight-$('remote').offsetHeight;let maxH=previewing||expanded?Math.max(55,available):keyboard?Math.max(65,available-130):Math.max(95,available*.51);if(p.width>=p.height&&!keyboard&&!previewing)maxH=Math.max(maxH,Math.min(w*p.height/p.width,available-110));let base=Math.min(w/p.width,maxH/p.height);scale=Math.max(.025,base*z);let h=Math.round(p.height*scale),ww=Math.round(p.width*scale);ws.style.height=Math.min(h,maxH)+'px';Object.assign($('frame').style,{width:ww+'px',height:h+'px',minWidth:ww+'px'});Object.assign($('canvas').style,{width:p.width+'px',height:p.height+'px',transform:'scale('+scale+')',...backgroundStyle(p,p.background)});$('zoom').textContent=Math.round(scale*100)+'%';drawMeasures();}
 function fitFull(){document.body.classList.toggle('full-rotated',p.width>=p.height&&innerHeight>innerWidth);let ws=$('workspace');ws.style.height='';let w=ws.clientWidth,h=ws.clientHeight;scale=Math.max(.001,Math.min(w/p.width,h/p.height));Object.assign($('frame').style,{width:p.width*scale+'px',height:p.height*scale+'px',minWidth:p.width*scale+'px'});Object.assign($('canvas').style,{width:p.width+'px',height:p.height+'px',transform:'scale('+scale+')',...backgroundStyle(p,p.background)});drawMeasures()}
-async function enterFullView(){if(fullView)return;stopCurrentHold?.();fullSaved={z,expanded};fullView=true;fullNative=false;document.body.classList.add('full-view');draw();fitFull();if(installedFullscreen()){return}try{if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();if(!fullView){if(document.fullscreenElement)await document.exitFullscreen();return}fullNative=!!document.fullscreenElement;if(p.width>=p.height&&screen.orientation?.lock)try{await screen.orientation.lock('landscape')}catch{}}}catch{}if(fullView)fitFull()}
+async function enterFullView(){if(fullView)return;stopCurrentHold?.();fullSaved={z,expanded};fullView=true;fullNative=false;document.body.classList.add('full-view');draw();fitFull();if(installedApp()){return}try{if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();if(!fullView){if(document.fullscreenElement)await document.exitFullscreen();return}fullNative=!!document.fullscreenElement;if(p.width>=p.height&&screen.orientation?.lock)try{await screen.orientation.lock('landscape')}catch{}}}catch{}if(fullView)fitFull()}
 async function exitFullView(fromEvent=false){if(!fullView)return;fullView=false;fullNative=false;try{screen.orientation?.unlock?.()}catch{}document.body.classList.remove('full-view','full-rotated');if(fullSaved){z=fullSaved.z;expanded=fullSaved.expanded;document.body.classList.toggle('expanded',expanded)}fullSaved=null;if(!fromEvent&&document.fullscreenElement)try{await document.exitFullscreen()}catch{}viewport();render()}
 document.addEventListener('fullscreenchange',()=>{if(fullView&&fullNative&&!document.fullscreenElement)exitFullView(true);else if(fullView)fitFull()});document.addEventListener('keydown',e=>{if(fullView&&['Escape','BrowserBack'].includes(e.key)){e.preventDefault();exitFullView()}});
 function zoom(d){z=clamp(Math.round((z+d)*100)/100,.5,5);fit();toolsUI();toast('Zoom '+$('zoom').textContent)}
@@ -485,4 +485,19 @@ window.addEventListener('appinstalled',()=>{studioInstallEvent=null;toast('Layou
 async function installStudio(){if(installedApp()){toast('Layout Studio já está aberto como aplicativo');return}if(studioInstallEvent){let e=studioInstallEvent;studioInstallEvent=null;try{await e.prompt();await e.userChoice}catch{toast('Use o menu do Chrome para instalar')}return}alert('Abra este endereço no Chrome e use o menu de três pontos > Adicionar à tela inicial > Instalar aplicativo. Se estiver no navegador integrado do ChatGPT, abra primeiro no Chrome externo.')}
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{const update=()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})};document.addEventListener('visibilitychange',update);window.addEventListener('online',update)}).catch(e=>console.warn('PWA:',e))}
 loadHistory();fixLegacyTextAlignment();loadFonts().then(()=>{draw();fit()});render();viewport();
+ // Physical orientation controls preview in the installed app, without requesting browser fullscreen.
+ const studioLandscape=matchMedia('(orientation: landscape)');
+ let studioLastLandscape=null;
+ function syncStudioOrientation(){
+   if(!installedApp())return;
+   const landscape=studioLandscape.matches;
+   if(landscape===studioLastLandscape)return;
+   studioLastLandscape=landscape;
+   if(landscape){document.activeElement?.blur?.();if(!fullView)enterFullView();else fitFull()}
+   else if(fullView)exitFullView();
+ }
+ studioLandscape.addEventListener('change',syncStudioOrientation);
+ window.addEventListener('pageshow',syncStudioOrientation);
+ syncStudioOrientation();
+
 </script></body></html>
