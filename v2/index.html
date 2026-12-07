@@ -164,7 +164,7 @@ function toolsUI(){historyUI();$('expand').classList.toggle('on',expanded);$('ex
 function viewport(){let h=window.visualViewport?.height||innerHeight;if(!document.activeElement?.matches('input:not([type=color]):not([type=file])'))baseHeight=Math.max(h,innerHeight);keyboard=h<baseHeight-100&&document.activeElement?.matches('input:not([type=color]):not([type=file])');document.body.classList.toggle('keyboard',!!keyboard);document.body.style.height=Math.round(h)+'px';fit();if(keyboard){window.scrollTo(0,0);document.documentElement.scrollTop=0}}
 function fit(){if(fullView){fitFull();return}let ws=$('workspace'),w=ws.clientWidth||innerWidth,available=document.body.clientHeight-$('selection').offsetHeight-document.querySelector('header').offsetHeight-document.querySelector('.toolbar').offsetHeight-$('nav').offsetHeight-$('remote').offsetHeight;let maxH=previewing||expanded?Math.max(55,available):keyboard?Math.max(65,available-130):Math.max(95,available*.51);if(p.width>=p.height&&!keyboard&&!previewing)maxH=Math.max(maxH,Math.min(w*p.height/p.width,available-110));let base=Math.min(w/p.width,maxH/p.height);scale=Math.max(.025,base*z);let h=Math.round(p.height*scale),ww=Math.round(p.width*scale);ws.style.height=Math.min(h,maxH)+'px';Object.assign($('frame').style,{width:ww+'px',height:h+'px',minWidth:ww+'px'});Object.assign($('canvas').style,{width:p.width+'px',height:p.height+'px',transform:'scale('+scale+')',...backgroundStyle(p,p.background)});$('zoom').textContent=Math.round(scale*100)+'%';drawMeasures();}
 function fitFull(){document.body.classList.toggle('full-rotated',p.width>=p.height&&innerHeight>innerWidth);let ws=$('workspace');ws.style.height='';let w=ws.clientWidth,h=ws.clientHeight;scale=Math.max(.001,Math.min(w/p.width,h/p.height));Object.assign($('frame').style,{width:p.width*scale+'px',height:p.height*scale+'px',minWidth:p.width*scale+'px'});Object.assign($('canvas').style,{width:p.width+'px',height:p.height+'px',transform:'scale('+scale+')',...backgroundStyle(p,p.background)});drawMeasures()}
-async function enterFullView(){if(fullView)return;stopCurrentHold?.();fullSaved={z,expanded};fullView=true;fullNative=false;document.body.classList.add('full-view');draw();fitFull();if(installedApp()){return}try{if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();if(!fullView){if(document.fullscreenElement)await document.exitFullscreen();return}fullNative=!!document.fullscreenElement;if(p.width>=p.height&&screen.orientation?.lock)try{await screen.orientation.lock('landscape')}catch{}}}catch{}if(fullView)fitFull()}
+async function enterFullView(){if(fullView)return;stopCurrentHold?.();fullSaved={z,expanded};fullView=true;fullNative=false;document.body.classList.add('full-view');draw();fitFull();if(installedFullscreen()){return}try{if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();if(!fullView){if(document.fullscreenElement)await document.exitFullscreen();return}fullNative=!!document.fullscreenElement;/* Never lock orientation: portrait must restore editor. */}}catch{}if(fullView)fitFull()}
 async function exitFullView(fromEvent=false){if(!fullView)return;fullView=false;fullNative=false;try{screen.orientation?.unlock?.()}catch{}document.body.classList.remove('full-view','full-rotated');if(fullSaved){z=fullSaved.z;expanded=fullSaved.expanded;document.body.classList.toggle('expanded',expanded)}fullSaved=null;if(!fromEvent&&document.fullscreenElement)try{await document.exitFullscreen()}catch{}viewport();render()}
 document.addEventListener('fullscreenchange',()=>{if(fullView&&fullNative&&!document.fullscreenElement)exitFullView(true);else if(fullView)fitFull()});document.addEventListener('keydown',e=>{if(fullView&&['Escape','BrowserBack'].includes(e.key)){e.preventDefault();exitFullView()}});
 function zoom(d){z=clamp(Math.round((z+d)*100)/100,.5,5);fit();toolsUI();toast('Zoom '+$('zoom').textContent)}
@@ -470,7 +470,7 @@ function recoverV20(){try{let raw=localStorage.getItem('layout-studio-rebuilt-v2
 let toolsReturn='edit';
 function openTools(){if(expanded){expanded=false;document.body.classList.remove('expanded')}if(mode==='tools'){mode=toolsReturn;render();return}toolsReturn=mode;mode='tools';render()}
 function toolsPanel(a){let shell=document.createElement('section');shell.className='tool-menu';a.append(shell);heading(shell,'FERRAMENTAS DO PROJETO');let g=group(shell);function action(t,fn,active){let b=btn(t,()=>{fn();if(mode==='tools')panel()},g);if(active)b.classList.add('on');return b}
- if(!installedApp())action('Instalar aplicativo',installStudio);action('Importar JSON',()=>$('file').click());action('Exportar JSON',exportProject);action('Recuperar projeto 2.0',recoverV20);action('Seleção múltipla',toggleMulti,multi);action('Linhas-guia',toggleGuides,measureOn);action('Alinhar ao mover',toggleMagnet,mag);action('Malha visual',toggleCanvasGrid,grid);action('Recolher painel',()=>{mode=toolsReturn;toggleExpanded()},expanded);action('Ajustar à tela',fitReset);
+ action('Atualizar aplicativo',refreshStudio);if(!installedApp())action('Instalar aplicativo',installStudio);action('Importar JSON',()=>$('file').click());action('Exportar JSON',exportProject);action('Recuperar projeto 2.0',recoverV20);action('Seleção múltipla',toggleMulti,multi);action('Linhas-guia',toggleGuides,measureOn);action('Alinhar ao mover',toggleMagnet,mag);action('Malha visual',toggleCanvasGrid,grid);action('Recolher painel',()=>{mode=toolsReturn;toggleExpanded()},expanded);action('Ajustar à tela',fitReset);
  let d=field(g,'Proporção do projeto',true),sl=document.createElement('select');for(let op of $('ratio').options)sl.append(op.cloneNode(true));sl.value=$('ratio').value;sl.onchange=()=>resizeScreen(sl.value);d.append(sl);let r=document.createElement('div');r.className='row';g.append(r);btn('− Zoom',()=>zoom(-.15),r);btn('100% / ajustar',fitReset,r);btn('+ Zoom',()=>zoom(.15),r);btn('Voltar à edição',()=>{mode=toolsReturn;render()},shell).classList.add('wide')
 }
 
@@ -479,6 +479,8 @@ addScrollGuard();
 // PWA: the manifest fullscreen mode is independent of the element Fullscreen API.
 function installedFullscreen(){return matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement}
 function installedApp(){return installedFullscreen()||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+const STUDIO_BUILD='2026-12-07-r3';
+async function refreshStudio(){stopCurrentHold?.();save();toast('Buscando atualização…');try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update()}catch{}const u=new URL(location.href);u.searchParams.set('refresh',Date.now().toString());location.replace(u.href)}
 let studioInstallEvent=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();studioInstallEvent=e});
 window.addEventListener('appinstalled',()=>{studioInstallEvent=null;toast('Layout Studio instalado');if(mode==='tools')panel()});
@@ -487,17 +489,22 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
 loadHistory();fixLegacyTextAlignment();loadFonts().then(()=>{draw();fit()});render();viewport();
  // Physical orientation controls preview in the installed app, without requesting browser fullscreen.
  const studioLandscape=matchMedia('(orientation: landscape)');
- let studioLastLandscape=null;
+ let studioLastLandscape=null,orientationTimer;
  function syncStudioOrientation(){
-   if(!installedApp())return;
-   const landscape=studioLandscape.matches;
+   const landscape=screen.orientation?.type ? screen.orientation.type.startsWith('landscape') : studioLandscape.matches;
    if(landscape===studioLastLandscape)return;
    studioLastLandscape=landscape;
    if(landscape){document.activeElement?.blur?.();if(!fullView)enterFullView();else fitFull()}
    else if(fullView)exitFullView();
  }
- studioLandscape.addEventListener('change',syncStudioOrientation);
- window.addEventListener('pageshow',syncStudioOrientation);
+ function scheduleStudioOrientation(){clearTimeout(orientationTimer);orientationTimer=setTimeout(syncStudioOrientation,180)}
+ studioLandscape.addEventListener('change',scheduleStudioOrientation);
+ screen.orientation?.addEventListener('change',scheduleStudioOrientation);
+ window.addEventListener('orientationchange',scheduleStudioOrientation);
+ window.addEventListener('resize',scheduleStudioOrientation);
+ window.addEventListener('pageshow',scheduleStudioOrientation);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleStudioOrientation()});
+ // Fullscreen requires user activation on many Android browsers. A tap on the landscape preview can complete it.
+ $('workspace').addEventListener('pointerup',()=>{if(fullView&&studioLastLandscape&&!installedFullscreen()&&!document.fullscreenElement){document.documentElement.requestFullscreen?.().then(()=>{fullNative=!!document.fullscreenElement;fitFull()}).catch(()=>{})}});
  syncStudioOrientation();
-
 </script></body></html>
