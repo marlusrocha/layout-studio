@@ -1,0 +1,46 @@
+name: Static validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: JavaScript syntax
+        run: node --check assets/app.js
+
+      - name: Smoke tests
+        run: node tests/smoke.mjs
+
+      - name: HTTP smoke
+        shell: bash
+        run: |
+          python3 -m http.server 8080 >/tmp/layout-studio-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          for i in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:8080/index.html >/tmp/index.html; then
+              break
+            fi
+            sleep 0.25
+          done
+          curl --fail --silent http://127.0.0.1:8080/assets/styles.css >/dev/null
+          curl --fail --silent http://127.0.0.1:8080/assets/app.js >/dev/null
+          grep -q "Layout Studio 3" /tmp/index.html
