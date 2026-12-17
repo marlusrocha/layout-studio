@@ -4,8 +4,8 @@ Editor visual Web mobile-first para criação de layouts Android/TV a partir do 
 Pipeline: editor → JSON canônico → intermediário (renderizador em runtime) → app Android TV.
 
 ## Estado atual
-A **Etapa 1 da v3.1** está implementada na branch `feat/v3.1-etapa1` (em validação no CI antes da
-publicação):
+A **Etapa 1 da v3.1** está implementada na branch `feat/v3.1-etapa1` (PR #2, com CI verde):
+
 - modelo canônico `layout-studio/v3.1` (`version: 4`, `revision` monotônica, cores `#rrggbbaa`);
 - migração automática de projetos `layout-studio/v3` com backup do original em `localStorage`;
 - dimensões por eixo `fixed`, `wrap` (conteúdo real) e `match` (área útil do pai), com `min/max`;

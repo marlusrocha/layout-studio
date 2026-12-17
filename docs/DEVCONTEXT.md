@@ -197,7 +197,7 @@ Ferramentas: HTML/CSS/JS no editor; Python 3.14 para validação de fixtures; Ja
 Fora de escopo nesta fase: seleção múltipla, agrupar/desagrupar, gradientes, guias inteligentes entre elementos, múltiplos projetos, PWA e exportador de código Android.
 
 ## Etapa 1 v3.1 — implementação (branch `feat/v3.1-etapa1`)
-Estado: código implementado e validado localmente (Node); teste de navegador aguardando CI. Ainda não publicado em `main`/GitHub Pages.
+Estado: código implementado e CI verde (`Static validation`, incluindo o teste mobile no Chrome; run 50102797984, commit 928baa5). Publicado na branch `feat/v3.1-etapa1` (PR #2, empilhado sobre o PR #1); ainda não mesclado em `main`/GitHub Pages.
 
 ### Arquitetura entregue
 - `assets/js/model.js`: schema `layout-studio/v3.1`, `version: 4`, `revision` monotônica, `theme` (tipografia Título 1–6/Corpo/Legenda + paleta), normalização de nós, `player` sempre na raiz (`index` 0), `index` inteiro por irmão, validação de pai (apenas containers, sem ciclos, ids únicos) e migração v3 → v3.1 (`z` → `index`, `autoW/autoH` → `wrap`, `fillW/fillH` → `match`, estilo plano → `font`/`text`, cores `#rrggbbaa`, `leading` percentual → fator).
@@ -213,11 +213,11 @@ Estado: código implementado e validado localmente (Node); teste de navegador ag
 - `for f in assets/app.js assets/js/*.js tests/*.mjs; do node --check "$f"; done`: OK.
 - `node tests/layout.test.mjs`: 14 grupos de testes (caixa única, modos/min/max, wrap de texto e container, filho match em wrap, 9 âncoras, settle, shrink, defaults, migração v3, hierarquia inválida, entradas inválidas, fixedBounds): OK.
 - `node tests/smoke.mjs`: 30 verificações estáticas (inclui ausência de régua/fontes externas): OK.
-- `tests/mobile.mjs` reescrito para Chrome: aguarda `documentElement.dataset.ready`, serve módulos/fontes, testa palco 16:9 em 390 px, grade SVG, `match` 1920, guias/cotas, wrap de texto com quebra real, alinhamento por base contra irmão, preservação da caixa ao trocar âncora, undo/redo e prévia. Sem Chrome/Chromium local no Termux; execução depende do CI (`Static validation`).
+- `tests/mobile.mjs` reescrito para Chrome: aguarda `documentElement.dataset.ready`, serve módulos/fontes, testa palco 16:9 em 390 px, grade SVG, `match` 1920, guias/cotas, wrap de texto com quebra real, alinhamento por base contra irmão, preservação da caixa ao trocar âncora, undo/redo e prévia. Sem Chrome/Chromium local no Termux; execução depende do CI (`Static validation`), onde passou no run 50102797984.
 - CI atualizado: `node --check` em todos os módulos/testes, `node tests/layout.test.mjs`, `node tests/smoke.mjs` (mobile no Actions) e HTTP smoke incluindo módulos e fontes.
 
 ### Pendências/limitações conhecidas
-- Confirmar o teste `tests/mobile.mjs` no Chrome do CI e registrar o run verde.
+- Aguardar decisão sobre mesclar o PR #1 (docs/v3.1) e o PR #2 (Etapa 1) em `main`.
 - Etapas 2–7 da v3.1 ainda não implementadas (tipografia Título 1–6 na UI + paleta circular, estados/efeitos, componentes/listas, imagem/vídeo, app Android TV + fixtures, sincronização).
 - Fontes/imagens ainda são embutidas localmente como Data URL (imagem até 3 MB) e o `props.intrinsic` é preenchido ao carregar a imagem para `wrap` de imagem; mídia por URL/asset fica para a Etapa 5.
 - O player ainda é representativo (sem vídeo real) até a Etapa 5.
