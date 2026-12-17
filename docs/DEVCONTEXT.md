@@ -133,3 +133,6 @@ Primeira implementação limpa:
 - Texto aceita vertical, tracking (px), leading (%), wrap, decoration, transform e fontStyle. borderStyle define traço. Antigos projetos com margem passam a exibir deslocamento.
 - URLs de assets versionadas para evitar mistura de JS e HTML no navegador. Sem service worker.
 - tests/mobile.mjs usa Chrome no Actions com iframe de 390 px para testar largura, preenchimento, grade, texto, alinhamento e prévia. Dependência de fontes externas removida apenas no teste.
+
+## Dimensionamento de texto
+- autoW/autoH opcionais, medição DOM em unidades lógicas, limitadas ao pai; novos textos usam ambos e nowrap. Projetos existentes preservam dimensões até ativação manual. Edição manual e preenchimento desativam modo automático no eixo. Excesso clip/ellipsis. Validação funcional específica ainda pendente.
