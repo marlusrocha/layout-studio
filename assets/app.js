@@ -46,6 +46,7 @@ function makeNode(type, parentId = null) {
   };
   if (type === "text") {
     common.name = "Texto";
+    common.autoW = true; common.autoH = true; common.style.wrap = "nowrap";
     common.w = 520; common.h = 90;
     common.style.background = "transparent";
     common.style.color = "#ffffff";
@@ -317,6 +318,7 @@ function renderStage() {
   stage.style.backgroundColor = state.project.canvas.background;
 
   const roots = childrenOf(null);
+  for (const node of roots) enforceNodeBounds(node);
   for (const node of roots) stage.append(createNodeElement(node));
   drawGuides();
 }
@@ -358,7 +360,7 @@ function createNodeElement(node) {
       minWidth:"0",maxWidth:"100%",fontStyle:st.fontStyle,
       textDecoration:st.decoration,textTransform:st.transform,
       lineHeight:st.leading?st.leading/100:"normal",
-      letterSpacing:(st.tracking||0)+"px",whiteSpace:st.wrap||"pre-wrap"
+      letterSpacing:(st.tracking||0)+"px",whiteSpace:st.wrap||"pre-wrap",overflow:"hidden",textOverflow:st.overflow||"clip"
     });
     content.style.alignItems=st.vertical||"center";
     content.append(t);
@@ -464,8 +466,8 @@ window.addEventListener("pointermove", event => {
     const dx = (event.clientX - state.resize.startX) / state.scale;
     const dy = (event.clientY - state.resize.startY) / state.scale;
     const bounds = parentBounds(node);
-    if(Math.abs(dx)>3) node.fillW=false;
-    if(Math.abs(dy)>3) node.fillH=false;
+    if(Math.abs(dx)>3) {node.fillW=false;node.autoW=false;}
+    if(Math.abs(dy)>3) {node.fillH=false;node.autoH=false;}
     node.w = clamp(snapValue(state.resize.w + dx), 20, Math.max(20, bounds.w - node.x));
     node.h = clamp(snapValue(state.resize.h + dy), 20, Math.max(20, bounds.h - node.y));
     enforceNodeBounds(node);
@@ -643,6 +645,7 @@ function renderProperties() {
       <div class="property-grid">
         <button data-action="fillW" class="${node.fillW?"active":""}">Largura 100%</button>
         <button data-action="fillH" class="${node.fillH?"active":""}">Altura 100%</button>
+        ${["text","button"].includes(node.type)?'<button data-action="autoW" class="'+(node.autoW?'active':'')+'">Largura automática</button><button data-action="autoH" class="'+(node.autoH?'active':'')+'">Altura automática</button>':""}
         ${stepper("X","x",node.x,1,0,LOGICAL_WIDTH)}
         ${stepper("Y","y",node.y,1,0,LOGICAL_HEIGHT)}
         ${stepper("Largura","w",node.w,1,20,LOGICAL_WIDTH)}
@@ -711,7 +714,7 @@ function renderProperties() {
       selectField("Estilo","style.fontStyle",st.fontStyle,[["normal","Normal"],["italic","Itálico"]])+
       selectField("Decoração","style.decoration",st.decoration,[["none","Nenhuma"],["underline","Sublinhado"],["line-through","Tachado"]])+
       selectField("Caixa","style.transform",st.transform,[["none","Original"],["uppercase","Maiúsculas"],["lowercase","Minúsculas"],["capitalize","Iniciais"]])+
-      selectField("Quebra","style.wrap",st.wrap,[["pre-wrap","Automática"],["pre","Manual"]]);
+      selectField("Quebra","style.wrap",st.wrap,[["pre-wrap","Automática"],["nowrap","Sem quebra"],["pre","Manual"]])+selectField("Excesso","style.overflow",st.overflow||"clip",[["clip","Cortar"],["ellipsis","Reticências"]]);
   }
   groups.Estilo=[style];
   groups.Espaço=[spacing];
@@ -748,8 +751,8 @@ function setPath(path, value, shouldRender = true) {
   } else {
     const node = selectedNode();
     if (!node) return;
-    if(path==="w") node.fillW=false;
-    if(path==="h") node.fillH=false;
+    if(path==="w") {node.fillW=false;node.autoW=false;}
+    if(path==="h") {node.fillH=false;node.autoH=false;}
     const keys = path.split(".");
     let target = node;
     for (let i=0;i<keys.length-1;i++) target = target[keys[i]];
@@ -767,6 +770,17 @@ function setPath(path, value, shouldRender = true) {
 function enforceNodeBounds(node) {
   if (!node) return;
   const bounds = parentBounds(node);
+  if (node.type==="text" || node.type==="button") {
+    const st=node.style, probe=document.createElement("span");
+    Object.assign(probe.style,{position:"fixed",visibility:"hidden",display:"inline-block",fontFamily:st.fontFamily,fontSize:st.fontSize+"px",fontWeight:st.fontWeight,fontStyle:st.fontStyle,letterSpacing:(st.tracking||0)+"px",lineHeight:st.leading?String(st.leading/100):"normal",whiteSpace:node.autoW?"pre":(st.wrap||"pre-wrap"),textTransform:st.transform});
+    probe.textContent=node.props.text||" ";
+    document.body.append(probe);
+    const extra=2*inset(node);
+    if(node.autoW&&!node.fillW) node.w=Math.ceil(probe.getBoundingClientRect().width+extra);
+    if(!node.autoW) probe.style.maxWidth=Math.max(1,node.w-extra)+"px";
+    if(node.autoH&&!node.fillH) node.h=Math.ceil(probe.getBoundingClientRect().height+extra);
+    probe.remove();
+  }
   node.w = node.fillW?bounds.w:clamp(Number(node.w)||20,1,bounds.w);
   node.h = node.fillH?bounds.h:clamp(Number(node.h)||20,1,bounds.h);
   node.x = clamp(Number(node.x)||0,0,Math.max(0,bounds.w-node.w));
@@ -820,7 +834,8 @@ propertiesContent.addEventListener("click", event => {
   if (!node) return;
   pushHistory();
   if(action==="clear") node.style.background="transparent";
-  if(action==="fillW"||action==="fillH") node[action]=!node[action];
+  if(action==="fillW"||action==="fillH") {node[action]=!node[action];if(node[action]) node[action==="fillW"?"autoW":"autoH"]=false;}
+  if(action==="autoW"||action==="autoH") {node[action]=!node[action];if(node[action]) node[action==="autoW"?"fillW":"fillH"]=false;}
   if(action.startsWith("align:")) align(node,action.slice(6));
   enforceNodeBounds(node);
   if (action === "toggle-visible") node.visible = !node.visible;
