@@ -4,68 +4,70 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#10131a">
-  <title>Layout Studio 3</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,0&family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@400;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./assets/styles.css?v=31">
+  <title>Layout Studio 3.1</title>
+  <link rel="stylesheet" href="./assets/styles.css?v=32">
 </head>
 <body>
   <div id="app">
     <main class="main">
       <section class="workspace" id="workspace">
         <div class="stage-frame" id="stageFrame">
-          <canvas id="guides"></canvas><div class="stage" id="stage" aria-label="Área de desenho 1920 por 1080"></div>
+          <div class="stage" id="stage" aria-label="Área de desenho 1920 por 1080"></div>
+          <svg id="guides" class="guides-overlay" aria-hidden="true"></svg>
+          <div id="selectionOverlay" class="selection-overlay" aria-hidden="true"></div>
         </div>
       </section>
 
       <section class="selection-bar" id="selectionBar">
         <div>
-          
           <strong id="selectionName">Tela</strong>
         </div>
         <div class="selection-actions">
-          <button class="icon-button" id="duplicateBtn" aria-label="Duplicar" title="Duplicar"><span class="mi">content_copy</span></button>
-          <button class="icon-button danger" id="deleteBtn" aria-label="Excluir" title="Excluir"><span class="mi">delete</span></button>
-        <button id="tools">Opções ▾</button></div>
+          <button class="icon-button" id="duplicateBtn" aria-label="Duplicar" title="Duplicar"><span class="mi" data-icon="content_copy"></span></button>
+          <button class="icon-button danger" id="deleteBtn" aria-label="Excluir" title="Excluir"><span class="mi" data-icon="delete"></span></button>
+          <button id="tools">Opções ▾</button>
+        </div>
       </section>
 
       <section class="inspector" id="inspector">
-        <div id="drawer" hidden><header class="topbar">
-      <div class="brand">
-        <strong>Layout Studio</strong>
-        <small>v3 · 1920×1080</small>
-      </div>
-      <div class="tv-status" id="tvStatus" title="Integração com a TV será habilitada na próxima etapa">
-        <span class="status-dot"></span><span>TV</span>
-      </div>
-      <button class="icon-button" id="undoBtn" aria-label="Desfazer" title="Desfazer"><span class="mi">undo</span></button>
-      <button class="icon-button" id="redoBtn" aria-label="Refazer" title="Refazer"><span class="mi">redo</span></button>
-      <button class="icon-button" id="previewBtn" aria-label="Prévia" title="Prévia"><span class="mi">visibility</span></button>
-    </header>
+        <div id="drawer" hidden>
+          <header class="topbar">
+            <div class="brand">
+              <strong>Layout Studio</strong>
+              <small>v3.1 · 1920×1080</small>
+            </div>
+            <div class="tv-status" id="tvStatus" title="Integração com a TV será habilitada em etapa posterior">
+              <span class="status-dot"></span><span>TV</span>
+            </div>
+            <button class="icon-button" id="undoBtn" aria-label="Desfazer" title="Desfazer"><span class="mi" data-icon="undo"></span></button>
+            <button class="icon-button" id="redoBtn" aria-label="Refazer" title="Refazer"><span class="mi" data-icon="redo"></span></button>
+            <button class="icon-button" id="previewBtn" aria-label="Prévia" title="Prévia"><span class="mi" data-icon="visibility"></span></button>
+          </header>
 
-    <section class="toolbar">
-      <button id="fitBtn"><span class="mi">fit_screen</span>Ajustar</button>
-      <button id="gridBtn"><span class="mi">grid_on</span>Grade</button>
-      <button id="snapBtn" class="active"><span class="mi">grid_4x4</span>Magnetismo</button>
-      <button id="rulers" class="active">Réguas</button><button id="screen">Tela e grade</button><div class="zoom-control">
-        <button id="zoomOutBtn" aria-label="Diminuir zoom">−</button>
-        <output id="zoomValue">100%</output>
-        <button id="zoomInBtn" aria-label="Aumentar zoom">+</button>
-      </div>
-    </section>
+          <section class="toolbar">
+            <button id="fitBtn"><span class="mi" data-icon="fit_screen"></span>Ajustar</button>
+            <button id="gridBtn"><span class="mi" data-icon="grid_on"></span>Grade</button>
+            <button id="snapBtn" class="active"><span class="mi" data-icon="grid_4x4"></span>Magnetismo</button>
+            <button id="screen">Tela e grade</button>
+            <div class="zoom-control">
+              <button id="zoomOutBtn" aria-label="Diminuir zoom">−</button>
+              <output id="zoomValue">100%</output>
+              <button id="zoomInBtn" aria-label="Aumentar zoom">+</button>
+            </div>
+          </section>
+        </div>
 
-    </div><div class="panel" data-panel="insert">
+        <div class="panel" data-panel="insert">
           <div class="section-title">Adicionar elemento</div>
           <div class="catalog">
-            <button data-add="text"><span class="mi">title</span><span>Texto</span></button>
-            <button data-add="button"><span class="mi">smart_button</span><span>Botão</span></button>
-            <button data-add="icon"><span class="mi">star</span><span>Ícone</span></button>
-            <button data-add="image"><span class="mi">image</span><span>Imagem</span></button>
-            <button data-add="container"><span class="mi">crop_free</span><span>Container</span></button>
-            <button data-add="player"><span class="mi">live_tv</span><span>Player</span></button>
+            <button data-add="text"><span class="mi" data-icon="title"></span><span>Texto</span></button>
+            <button data-add="button"><span class="mi" data-icon="smart_button"></span><span>Botão</span></button>
+            <button data-add="icon"><span class="mi" data-icon="star"></span><span>Ícone</span></button>
+            <button data-add="image"><span class="mi" data-icon="image"></span><span>Imagem</span></button>
+            <button data-add="container"><span class="mi" data-icon="crop_free"></span><span>Container</span></button>
+            <button data-add="player"><span class="mi" data-icon="live_tv"></span><span>Player</span></button>
           </div>
-          <p class="hint">Se um container estiver selecionado, o novo elemento será criado dentro dele.</p>
+          <p class="hint">Se um container estiver selecionado, o novo elemento será criado dentro dele. O player fica sempre na tela de fundo.</p>
         </div>
 
         <div class="panel" data-panel="properties" hidden>
@@ -80,34 +82,33 @@
         <div class="panel" data-panel="project" hidden>
           <div class="section-title">Projeto</div>
           <div class="project-grid">
-            <button id="newProjectBtn"><span class="mi">note_add</span>Novo</button>
-            <button id="importBtn"><span class="mi">upload</span>Importar JSON</button>
-            <button id="exportBtn"><span class="mi">download</span>Exportar JSON</button>
-            <button id="saveBtn"><span class="mi">save</span>Salvar agora</button>
+            <button id="newProjectBtn"><span class="mi" data-icon="note_add"></span>Novo</button>
+            <button id="importBtn"><span class="mi" data-icon="upload"></span>Importar JSON</button>
+            <button id="exportBtn"><span class="mi" data-icon="download"></span>Exportar JSON</button>
+            <button id="saveBtn"><span class="mi" data-icon="save"></span>Salvar agora</button>
           </div>
           <input id="importFile" type="file" accept=".json,application/json" hidden>
           <div class="project-info">
-            <strong>Formato Android-ready</strong>
-            <p>Coordenadas de referência: 1920×1080. Filhos usam coordenadas relativas ao container pai.</p>
+            <strong>Contrato v3.1 · Android-ready</strong>
+            <p>Resolução lógica 1920×1080. Tamanhos fixo/automático/preencher, âncora de 9 pontos e caixa única (borda + padding + margem). O JSON é a fonte de verdade.</p>
           </div>
         </div>
       </section>
     </main>
 
     <nav class="bottom-nav">
-      <button class="active" data-tab="insert"><span class="mi">add_box</span><span>Inserir</span></button>
-      <button data-tab="properties"><span class="mi">tune</span><span>Editar</span></button>
-      <button data-tab="layers"><span class="mi">layers</span><span>Camadas</span></button>
-      <button data-tab="project"><span class="mi">folder</span><span>Projeto</span></button>
+      <button class="active" data-tab="insert"><span class="mi" data-icon="add_box"></span><span>Inserir</span></button>
+      <button data-tab="properties"><span class="mi" data-icon="tune"></span><span>Editar</span></button>
+      <button data-tab="layers"><span class="mi" data-icon="layers"></span><span>Camadas</span></button>
+      <button data-tab="project"><span class="mi" data-icon="folder"></span><span>Projeto</span></button>
     </nav>
   </div>
 
   <div class="preview-exit" id="previewExit">
-    <button><span class="mi">fullscreen_exit</span>Voltar à edição</button>
+    <button><span class="mi" data-icon="fullscreen_exit"></span>Voltar à edição</button>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./assets/app.js?v=31"></script>
+  <script type="module" src="./assets/app.js?v=32"></script>
 </body>
 </html>
-

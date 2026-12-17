@@ -8,9 +8,17 @@
 5. Mudanças de cache/PWA exigem justificativa explícita no DevContext.
 
 ## Arquitetura
-- `index.html`: estrutura sem lógica de negócio.
-- `assets/styles.css`: layout responsivo e estados visuais.
-- `assets/app.js`: estado do editor, renderização, interação e exportação.
+- `index.html`: estrutura sem lógica de negócio (palco, SVG de guias, overlay de seleção).
+- `assets/styles.css`: layout responsivo, fontes locais e estados visuais.
+- `assets/app.js`: estado do editor, histórico, persistência e interação.
+- `assets/js/model.js`: modelo canônico v3.1, normalização e migração v3 → v3.1.
+- `assets/js/layout.js`: motor de layout puro (tamanhos, caixa única, âncoras, `settleProject`).
+- `assets/js/measure.js`: medidor de texto no DOM com as fontes locais.
+- `assets/js/stage-view.js`: renderização do palco, guias SVG/cotas e overlay de seleção.
+- `assets/js/props-view.js`: modelos HTML do inspetor de propriedades.
+- `assets/js/format.js` e `assets/js/icons.js`: utilidades e ícones SVG locais.
+- `assets/fonts/*.woff2`: fontes variáveis locais (sem CDN).
+- `tests/layout.test.mjs`: testes unitários do modelo e do motor de layout.
 - `tests/smoke.mjs`: verificações estáticas mínimas.
 - `tests/mobile.mjs`: teste funcional em Chrome (iframe de 390 px) no CI.
 - `docs/DEVCONTEXT.md`: memória técnica viva.
@@ -22,9 +30,10 @@
 - Coordenadas absolutas relativas ao pai.
 - Filhos de containers usam posição relativa ao container.
 - Escala visual do navegador não altera os valores lógicos salvos.
-- Formato canônico gravado hoje: `layout-studio/v3`.
-- Alvo da migração: `layout-studio/v3.1` (ver `docs/CONTRATO_LAYOUT.md`); não gravar v3.1 antes da migração ser implementada.
+- Formato canônico a partir da Etapa 1: `layout-studio/v3.1` (`version: 4`), com migração de `layout-studio/v3` e backup do original (`BACKUP_KEY`).
 - v3.1: tamanho por eixo (`fixed`, `wrap`, `match`, com `min/max`), âncora de 9 pontos + `position`, `index` inteiro por irmão, cores `#rrggbbaa`.
+- `player` só existe na raiz e é sempre a camada de fundo (`index` 0).
+- Publicação (merge em `main`/GitHub Pages) só com `Static validation` verde na branch.
 - Regra de caixa única: filho parte de borda + padding + margem; área útil do pai desconta borda e padding.
 - `wrap` deve abraçar o conteúdo real, sem padding fantasma.
 - JSON deve permanecer utilizável pelo renderizador Android (Kotlin + Compose TV).
@@ -55,10 +64,10 @@ A v3 começa deliberadamente sem service worker. O editor legado teve regressõe
 
 ## Validação
 O workflow `Static validation` deve:
-- executar `node --check assets/app.js`;
+- executar `node --check` em `assets/app.js`, `assets/js/*.js` e `tests/*.mjs`;
+- executar `node tests/layout.test.mjs` (motor de layout, âncoras, shrink, migração);
 - executar `node tests/smoke.mjs` (inclui `tests/mobile.mjs` no CI);
-- servir os arquivos por HTTP local e verificar respostas principais;
-- executar os testes de unidade do motor de layout quando existirem.
+- servir por HTTP local e verificar módulos, fontes e ausência de régua fixa.
 
 Publicação (GitHub Pages) só depois de validação verde. Se o CI estiver vermelho, a prioridade é corrigir a regressão, não adicionar funcionalidade.
 
