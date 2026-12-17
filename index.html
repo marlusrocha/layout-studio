@@ -8,11 +8,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,0&family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@400;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="stylesheet" href="./assets/styles.css?v=31">
 </head>
 <body>
   <div id="app">
-    <header class="topbar">
+    <main class="main">
+      <section class="workspace" id="workspace">
+        <div class="stage-frame" id="stageFrame">
+          <canvas id="guides"></canvas><div class="stage" id="stage" aria-label="Área de desenho 1920 por 1080"></div>
+        </div>
+      </section>
+
+      <section class="selection-bar" id="selectionBar">
+        <div>
+          
+          <strong id="selectionName">Tela</strong>
+        </div>
+        <div class="selection-actions">
+          <button class="icon-button" id="duplicateBtn" aria-label="Duplicar" title="Duplicar"><span class="mi">content_copy</span></button>
+          <button class="icon-button danger" id="deleteBtn" aria-label="Excluir" title="Excluir"><span class="mi">delete</span></button>
+        <button id="tools">Opções ▾</button></div>
+      </section>
+
+      <section class="inspector" id="inspector">
+        <div id="drawer" hidden><header class="topbar">
       <div class="brand">
         <strong>Layout Studio</strong>
         <small>v3 · 1920×1080</small>
@@ -29,33 +48,14 @@
       <button id="fitBtn"><span class="mi">fit_screen</span>Ajustar</button>
       <button id="gridBtn"><span class="mi">grid_on</span>Grade</button>
       <button id="snapBtn" class="active"><span class="mi">grid_4x4</span>Magnetismo</button>
-      <div class="zoom-control">
+      <button id="rulers" class="active">Réguas</button><button id="screen">Tela e grade</button><div class="zoom-control">
         <button id="zoomOutBtn" aria-label="Diminuir zoom">−</button>
         <output id="zoomValue">100%</output>
         <button id="zoomInBtn" aria-label="Aumentar zoom">+</button>
       </div>
     </section>
 
-    <main class="main">
-      <section class="workspace" id="workspace">
-        <div class="stage-frame" id="stageFrame">
-          <div class="stage" id="stage" aria-label="Área de desenho 1920 por 1080"></div>
-        </div>
-      </section>
-
-      <section class="selection-bar" id="selectionBar">
-        <div>
-          <small>Selecionado</small>
-          <strong id="selectionName">Tela</strong>
-        </div>
-        <div class="selection-actions">
-          <button class="icon-button" id="duplicateBtn" aria-label="Duplicar" title="Duplicar"><span class="mi">content_copy</span></button>
-          <button class="icon-button danger" id="deleteBtn" aria-label="Excluir" title="Excluir"><span class="mi">delete</span></button>
-        </div>
-      </section>
-
-      <section class="inspector" id="inspector">
-        <div class="panel" data-panel="insert">
+    </div><div class="panel" data-panel="insert">
           <div class="section-title">Adicionar elemento</div>
           <div class="catalog">
             <button data-add="text"><span class="mi">title</span><span>Texto</span></button>
@@ -107,6 +107,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./assets/app.js"></script>
+  <script type="module" src="./assets/app.js?v=31"></script>
 </body>
 </html>
+

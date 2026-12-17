@@ -215,16 +215,95 @@ function load() {
   }
 }
 
+let rulers = true, section = "Medidas", reference = "", lastId;
+$("#tools").onclick = () => {
+  const drawer = $("#drawer");
+  drawer.hidden = !drawer.hidden;
+  $("#inspector").scrollTop = 0;
+};
+$("#screen").onclick = () => { $("#drawer").hidden=true; setSelected(null); };
+$("#rulers").onclick = event => {
+  rulers = !rulers;
+  event.currentTarget.classList.toggle("active",rulers);
+  drawGuides();
+};
+
+function drawGuides(){
+  const canvas = $("#guides"), scale = state.scale;
+  const w = 1920*scale, h = 1080*scale;
+  canvas.width = Math.round(w*2);
+  canvas.height = Math.round(h*2);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(2,2);
+  if(state.grid){
+    const step = clamp(Number(state.project.canvas.gridSize)||20,5,200);
+    ctx.strokeStyle = "#76ddff88";
+    ctx.lineWidth = .65;
+    ctx.beginPath();
+    for(let x=step;x<1920;x+=step){ctx.moveTo(x*scale,0);ctx.lineTo(x*scale,h)}
+    for(let y=step;y<1080;y+=step){ctx.moveTo(0,y*scale);ctx.lineTo(w,y*scale)}
+    ctx.stroke();
+  }
+  if(!rulers) return;
+  ctx.fillStyle="#10131ad9";
+  ctx.fillRect(0,0,w,14);ctx.fillRect(0,14,14,h);
+  for(const vertical of [false,true]){
+    ctx.save();
+    if(vertical) ctx.transform(0,1,1,0,0,0);
+    ctx.fillStyle="#ebefff";ctx.font="9px sans-serif";
+    for(let i=0;i<(vertical?1080:1920);i+=60){
+      const t=i*scale;
+      ctx.fillRect(t,11,1,3);
+      if(i%240===0 && (!vertical || i)){
+        ctx.save();ctx.translate(t+2,9);
+        if(vertical){ctx.scale(1,-1);ctx.translate(0,4)}
+        ctx.fillText(i,0,0);ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+  const box=stage.querySelector(".selected")?.getBoundingClientRect();
+  if(box){
+    const origin=stage.getBoundingClientRect();
+    ctx.fillStyle="#58f4cd";
+    ctx.fillRect(box.left-origin.left,11,box.width,3);
+    ctx.fillRect(11,box.top-origin.top,3,box.height);
+  }
+}
+
+function inset(node){
+  return Number(node.style.padding||0)+Number(node.style.borderWidth||0);
+}
+function offset(node){
+  const parent=nodeById(node.parentId);
+  return Number(node.style.margin||0)+Number(parent?.style.padding||0);
+}
+function position(node,axis){
+  return node[axis]+Number(node.style.margin||0);
+}
+function align(node,action){
+  const sibling=childrenOf(node.parentId).find(n=>n.id===reference && n!==node);
+  const bounds=parentBounds(node);
+  const horizontal=["Esquerda","Centro X","Direita"].includes(action);
+  const axis=horizontal?"x":"y", size=horizontal?"w":"h";
+  const start=sibling?position(sibling,axis)-Number(node.style.margin||0):0;
+  const span=(sibling||bounds)[size];
+  const ratio=["Esquerda","Topo"].includes(action)?0:action.startsWith("Centro")?.5:1;
+  node[horizontal?"fillW":"fillH"]=false;
+  node[axis]=Math.round(start+(span-node[size])*ratio);
+}
+
 function fitStage() {
   const rect = workspace.getBoundingClientRect();
-  const padding = document.body.classList.contains("preview") ? 0 : 12;
+  const padding = 0;
   const availableW = Math.max(120, rect.width - padding * 2);
   const availableH = Math.max(80, rect.height - padding * 2);
   state.fitScale = Math.min(availableW / LOGICAL_WIDTH, availableH / LOGICAL_HEIGHT);
-  state.scale = clamp(state.fitScale * state.zoom, 0.05, 3);
+  state.scale = clamp(state.fitScale * (document.body.classList.contains("preview") ? 1 : state.zoom), 0.05, 3);
   stage.style.transform = `scale(${state.scale})`;
   stageFrame.style.width = `${LOGICAL_WIDTH * state.scale}px`;
   stageFrame.style.height = `${LOGICAL_HEIGHT * state.scale}px`;
+  drawGuides();
   $("#zoomValue").textContent = Math.round(state.zoom * 100) + "%";
 }
 
@@ -236,9 +315,10 @@ function setZoom(next) {
 function renderStage() {
   stage.innerHTML = "";
   stage.style.backgroundColor = state.project.canvas.background;
-  stage.classList.toggle("grid", state.grid);
+
   const roots = childrenOf(null);
   for (const node of roots) stage.append(createNodeElement(node));
+  drawGuides();
 }
 
 function createNodeElement(node) {
@@ -249,17 +329,17 @@ function createNodeElement(node) {
   if (node.locked) el.classList.add("locked");
   if (!node.visible) el.hidden = true;
   Object.assign(el.style, {
-    left: node.x + "px",
-    top: node.y + "px",
+    left: offset(node)+node.x + "px",
+    top: offset(node)+node.y + "px",
     width: node.w + "px",
     height: node.h + "px",
-    zIndex: String(node.z),
+    zIndex: "0",
     opacity: String(clamp(Number(node.style.opacity) || 0, 0, 100) / 100),
     background: node.style.background,
     color: node.style.color,
     borderRadius: (Number(node.style.radius) || 0) + "px",
-    border: `${Number(node.style.borderWidth) || 0}px solid ${node.style.borderColor}`,
-    padding: (Number(node.style.padding) || 0) + "px",
+    border: `${Number(node.style.borderWidth) || 0}px ${node.style.borderStyle||"solid"} ${node.style.borderColor}`,
+
     fontFamily: node.style.fontFamily,
     fontSize: (Number(node.style.fontSize) || 16) + "px",
     fontWeight: node.style.fontWeight,
@@ -272,7 +352,16 @@ function createNodeElement(node) {
   content.style.padding = (Number(node.style.padding) || 0) + "px";
 
   if (node.type === "text" || node.type === "button") {
-    content.textContent = node.props.text || node.name;
+    const t=document.createElement("span"), st=node.style;
+    t.textContent=node.props.text;
+    Object.assign(t.style,{
+      minWidth:"0",maxWidth:"100%",fontStyle:st.fontStyle,
+      textDecoration:st.decoration,textTransform:st.transform,
+      lineHeight:st.leading?st.leading/100:"normal",
+      letterSpacing:(st.tracking||0)+"px",whiteSpace:st.wrap||"pre-wrap"
+    });
+    content.style.alignItems=st.vertical||"center";
+    content.append(t);
   } else if (node.type === "icon") {
     const icon = document.createElement("span");
     icon.className = "mi";
@@ -311,7 +400,8 @@ function createNodeElement(node) {
 
 function parentBounds(node) {
   const parent = node.parentId ? nodeById(node.parentId) : null;
-  return parent ? { w: parent.w, h: parent.h } : { w: LOGICAL_WIDTH, h: LOGICAL_HEIGHT };
+  const gap=2*((parent?inset(parent):0)+Number(node.style.margin||0));
+  return {w:Math.max(1,(parent?.w??1920)-gap),h:Math.max(1,(parent?.h??1080)-gap)};
 }
 
 function snapValue(value) {
@@ -336,9 +426,9 @@ function onNodePointerDown(event) {
   }
 
   pushHistory();
-  const start = { x: event.clientX, y: event.clientY, nodeX: node.x, nodeY: node.y };
+  const start = { startX: event.clientX, startY: event.clientY, nodeX: node.x, nodeY: node.y };
   state.drag = { id, pointerId: event.pointerId, ...start };
-  target.setPointerCapture?.(event.pointerId);
+  stage.setPointerCapture?.(event.pointerId);
 }
 
 function startResize(event, node) {
@@ -352,10 +442,11 @@ function startResize(event, node) {
     w: node.w,
     h: node.h
   };
-  event.currentTarget.closest(".node")?.setPointerCapture?.(event.pointerId);
+  stage.setPointerCapture?.(event.pointerId);
 }
 
 window.addEventListener("pointermove", event => {
+  if ((state.drag||state.resize)?.pointerId!==event.pointerId) return;
   if (state.drag) {
     const node = nodeById(state.drag.id);
     if (!node) return;
@@ -364,6 +455,7 @@ window.addEventListener("pointermove", event => {
     const bounds = parentBounds(node);
     node.x = clamp(snapValue(state.drag.nodeX + dx), 0, Math.max(0, bounds.w - node.w));
     node.y = clamp(snapValue(state.drag.nodeY + dy), 0, Math.max(0, bounds.h - node.h));
+    enforceNodeBounds(node);
     renderStage();
     updateSelectionSummary();
   } else if (state.resize) {
@@ -372,14 +464,18 @@ window.addEventListener("pointermove", event => {
     const dx = (event.clientX - state.resize.startX) / state.scale;
     const dy = (event.clientY - state.resize.startY) / state.scale;
     const bounds = parentBounds(node);
+    if(Math.abs(dx)>3) node.fillW=false;
+    if(Math.abs(dy)>3) node.fillH=false;
     node.w = clamp(snapValue(state.resize.w + dx), 20, Math.max(20, bounds.w - node.x));
     node.h = clamp(snapValue(state.resize.h + dy), 20, Math.max(20, bounds.h - node.y));
+    enforceNodeBounds(node);
     renderStage();
     updateSelectionSummary();
   }
 });
 
-window.addEventListener("pointerup", () => {
+for(const end of ["pointerup","pointercancel"]) window.addEventListener(end, event => {
+  if ((state.drag||state.resize)?.pointerId!==event.pointerId) return;
   if (state.drag || state.resize) {
     state.drag = null;
     state.resize = null;
@@ -394,6 +490,7 @@ stage.addEventListener("pointerdown", event => {
 
 function setSelected(id) {
   state.selectedId = id;
+  setPanel("properties");
   renderStage();
   updateSelectionSummary();
   if (state.activePanel === "properties") renderProperties();
@@ -418,6 +515,7 @@ function addNode(type) {
     node.w = Math.min(node.w, Math.max(40, parent.w - 60));
     node.h = Math.min(node.h, Math.max(40, parent.h - 60));
   }
+  enforceNodeBounds(node);
   state.project.nodes.push(node);
   state.selectedId = node.id;
   save(false);
@@ -467,12 +565,14 @@ function duplicateSelected() {
   });
   state.project.nodes.push(...copies);
   state.selectedId = map.get(source.id);
+  enforceNodeBounds(selectedNode());
   save(false);
   renderAll();
   toast("Elemento duplicado");
 }
 
 function setPanel(name) {
+  $("#inspector").scrollTop=0;
   state.activePanel = name;
   $$(".panel").forEach(panel => panel.hidden = panel.dataset.panel !== name);
   $$(".bottom-nav button").forEach(button => button.classList.toggle("active", button.dataset.tab === name));
@@ -483,12 +583,13 @@ function setPanel(name) {
 function stepper(label, path, value, step = 1, min = -99999, max = 99999) {
   return `<div class="field"><label>${escapeHtml(label)}</label><div class="stepper">
     <button data-step-path="${path}" data-step-delta="-${step}" data-min="${min}" data-max="${max}">−</button>
-    <output>${escapeHtml(value)}</output>
+    <input aria-label="${escapeHtml(label)}" type="number" inputmode="numeric" data-path="${path}" min="${min}" max="${max}" value="${escapeHtml(value)}">
     <button data-step-path="${path}" data-step-delta="${step}" data-min="${min}" data-max="${max}">+</button>
   </div></div>`;
 }
 
 function inputField(label, path, value, type = "text", extra = "") {
+  if(type==="color") value=String(value).startsWith("#")?value.slice(0,7):"#000000";
   return `<div class="field"><label>${escapeHtml(label)}</label><input data-path="${path}" type="${type}" value="${escapeHtml(value)}" ${extra}></div>`;
 }
 
@@ -511,6 +612,11 @@ function renderProperties() {
     return;
   }
 
+  if(lastId!==node.id){
+    lastId=node.id;
+    reference="";
+    section="Medidas";
+  }
   const typeSpecific = [];
   if (node.type === "text" || node.type === "button") {
     typeSpecific.push(`<div class="field full"><label>Texto</label><textarea data-path="props.text" rows="2">${escapeHtml(node.props.text)}</textarea></div>`);
@@ -529,12 +635,14 @@ function renderProperties() {
       <div class="property-grid">
         ${inputField("Nome","name",node.name)}
         ${selectField("Pai","parentId",node.parentId || "", [["","Tela"],...state.project.nodes.filter(n=>n.type==="container"&&n.id!==node.id&&!descendantIds(node.id).includes(n.id)).map(n=>[n.id,n.name])])}
-        ${typeSpecific.join("")}
+        ${["text","button"].includes(node.type)?"":typeSpecific.join("")}
       </div>
     </section>
     <section class="property-section">
       <h3>Posição e tamanho</h3>
       <div class="property-grid">
+        <button data-action="fillW" class="${node.fillW?"active":""}">Largura 100%</button>
+        <button data-action="fillH" class="${node.fillH?"active":""}">Altura 100%</button>
         ${stepper("X","x",node.x,1,0,LOGICAL_WIDTH)}
         ${stepper("Y","y",node.y,1,0,LOGICAL_HEIGHT)}
         ${stepper("Largura","w",node.w,1,20,LOGICAL_WIDTH)}
@@ -550,14 +658,21 @@ function renderProperties() {
         ${stepper("Cantos","style.radius",node.style.radius,1,0,300)}
         ${stepper("Borda","style.borderWidth",node.style.borderWidth,1,0,50)}
         ${inputField("Cor da borda","style.borderColor",node.style.borderColor,"color")}
+        <button data-action="clear">Fundo transparente</button>
+        ${selectField("Traço","style.borderStyle",node.style.borderStyle,[["solid","Contínuo"],["dashed","Tracejado"],["dotted","Pontilhado"]])}
+      </div></section>
+      <section class="property-section"><h3>Espaçamento</h3><div class="property-grid">
         ${stepper("Padding","style.padding",node.style.padding,1,0,200)}
-        ${stepper("Margem (exportação)","style.margin",node.style.margin,1,0,200)}
+        ${stepper("Margem externa","style.margin",node.style.margin,1,0,200)}
       </div>
     </section>
     <section class="property-section">
       <h3>Texto e ícone</h3>
       <div class="property-grid">
+        ${["text","button"].includes(node.type)?typeSpecific.join(""):""}
+        ${inputField("Cor","style.color",node.style.color,"color")}
         ${stepper("Tamanho","style.fontSize",node.style.fontSize,1,8,240)}
+        ${selectField("Vertical","style.vertical",node.style.vertical||"center",[["flex-start","Topo"],["center","Centro"],["flex-end","Base"]])}
         ${selectField("Fonte","style.fontFamily",node.style.fontFamily,[["Roboto","Roboto"],["Roboto Condensed","Roboto Condensed"],["Montserrat","Montserrat"],["Inter","Inter"],["sans-serif","Sistema"]])}
         ${selectField("Peso","style.fontWeight",node.style.fontWeight,[["400","Normal"],["500","Médio"],["600","Semibold"],["700","Negrito"]])}
         ${selectField("Alinhamento","style.textAlign",node.style.textAlign,[["left","Esquerda"],["center","Centro"],["right","Direita"]])}
@@ -573,6 +688,48 @@ function renderProperties() {
         </div></div>
       </div>
     </section>`;
+
+  const [element,dimensions,style,spacing,typography,behavior]=propertiesContent.children;
+  const alignment=document.createElement("section");
+  alignment.className="property-section";
+  const siblings=childrenOf(node.parentId).filter(n=>n!==node);
+  if(!siblings.some(n=>n.id===reference)) reference="";
+  alignment.innerHTML=`<h3>Alinhar em relação a</h3><div class="property-grid">
+    <select class="full" id="reference"><option value="">${escapeHtml(nodeById(node.parentId)?.name||"Tela")} (pai)</option>
+    ${siblings.map((n,i)=>`<option value="${escapeHtml(n.id)}" ${reference===n.id?"selected":""}>${i+1} · ${escapeHtml(n.name)}</option>`).join("")}</select>
+    ${["Esquerda","Topo","Centro X","Centro Y","Direita","Base"].map(a=>`<button data-action="align:${a}">${a}</button>`).join("")}
+    </div>`;
+  alignment.querySelector("select").onchange=e=>reference=e.target.value;
+  const groups={Medidas:[dimensions],Alinhar:[alignment]};
+  const st=node.style;
+  if(["text","button"].includes(node.type)){
+    groups.Texto=[typography];
+    typography.querySelector("h3").textContent="Texto";
+    typography.lastElementChild.innerHTML+=
+      stepper("Entrelinhas (%)","style.leading",st.leading||120,1,50,400)+
+      stepper("Entre letras","style.tracking",st.tracking||0,1,-20,100)+
+      selectField("Estilo","style.fontStyle",st.fontStyle,[["normal","Normal"],["italic","Itálico"]])+
+      selectField("Decoração","style.decoration",st.decoration,[["none","Nenhuma"],["underline","Sublinhado"],["line-through","Tachado"]])+
+      selectField("Caixa","style.transform",st.transform,[["none","Original"],["uppercase","Maiúsculas"],["lowercase","Minúsculas"],["capitalize","Iniciais"]])+
+      selectField("Quebra","style.wrap",st.wrap,[["pre-wrap","Automática"],["pre","Manual"]]);
+  }
+  groups.Estilo=[style];
+  groups.Espaço=[spacing];
+  const label=({icon:"Ícone",image:"Imagem",player:"Player",container:"Contêiner"})[node.type]||"Elemento";
+  element.querySelector("h3").textContent=label;
+  groups[label]=[element,behavior];
+  if(node.type==="icon") groups[label].splice(1,0,typography);
+  if(!groups[section]) section="Medidas";
+  const tabs=document.createElement("div");
+  tabs.id="tabs";
+  for(const name of Object.keys(groups)){
+    const btn=document.createElement("button");
+    btn.textContent=name;
+    btn.classList.toggle("active",section===name);
+    btn.onclick=()=>{section=name;renderProperties()};
+    tabs.append(btn);
+  }
+  propertiesContent.replaceChildren(tabs,...groups[section]);
 
   const imageFile = $("#imageFile", propertiesContent);
   if (imageFile) imageFile.addEventListener("change", handleImageFile);
@@ -591,6 +748,8 @@ function setPath(path, value, shouldRender = true) {
   } else {
     const node = selectedNode();
     if (!node) return;
+    if(path==="w") node.fillW=false;
+    if(path==="h") node.fillH=false;
     const keys = path.split(".");
     let target = node;
     for (let i=0;i<keys.length-1;i++) target = target[keys[i]];
@@ -608,10 +767,11 @@ function setPath(path, value, shouldRender = true) {
 function enforceNodeBounds(node) {
   if (!node) return;
   const bounds = parentBounds(node);
-  node.w = clamp(Number(node.w)||20,20,bounds.w);
-  node.h = clamp(Number(node.h)||20,20,bounds.h);
+  node.w = node.fillW?bounds.w:clamp(Number(node.w)||20,1,bounds.w);
+  node.h = node.fillH?bounds.h:clamp(Number(node.h)||20,1,bounds.h);
   node.x = clamp(Number(node.x)||0,0,Math.max(0,bounds.w-node.w));
   node.y = clamp(Number(node.y)||0,0,Math.max(0,bounds.h-node.h));
+  for(const child of childrenOf(node.id)) enforceNodeBounds(child);
 }
 
 function coerceValue(path, raw) {
@@ -620,6 +780,11 @@ function coerceValue(path, raw) {
   return raw;
 }
 
+propertiesContent.addEventListener("input",event=>{
+  const field=event.target;
+  if(field.matches("textarea[data-path],input[type=color][data-path],input[type=text][data-path]"))
+    setPath(field.dataset.path,field.value);
+});
 propertiesContent.addEventListener("focusin", event => {
   if (event.target.matches("[data-path]")) {
     state.inputSnapshotTaken = false;
@@ -632,7 +797,7 @@ propertiesContent.addEventListener("change", event => {
   const input = event.target.closest("[data-path]");
   if (!input) return;
   const path = input.dataset.path;
-  let value = coerceValue(path, input.value);
+  let value = input.type==="number"?clamp(Math.round(+input.value),+input.min,+input.max):coerceValue(path, input.value);
   if (path === "parentId") {
     const node = selectedNode();
     if (!node) return;
@@ -645,7 +810,7 @@ propertiesContent.addEventListener("change", event => {
     return;
   }
   setPath(path, value);
-  renderProperties();
+  if(input.type==="number") renderProperties();
 });
 
 propertiesContent.addEventListener("click", event => {
@@ -654,6 +819,10 @@ propertiesContent.addEventListener("click", event => {
   const node = selectedNode();
   if (!node) return;
   pushHistory();
+  if(action==="clear") node.style.background="transparent";
+  if(action==="fillW"||action==="fillH") node[action]=!node[action];
+  if(action.startsWith("align:")) align(node,action.slice(6));
+  enforceNodeBounds(node);
   if (action === "toggle-visible") node.visible = !node.visible;
   if (action === "toggle-locked") node.locked = !node.locked;
   if (action === "to-root") { node.parentId = null; node.x = 40; node.y = 40; enforceNodeBounds(node); }
@@ -794,7 +963,6 @@ async function importProject(file) {
 
 async function enterPreview() {
   document.body.classList.add("preview");
-  state.selectedId = null;
   renderStage();
   requestAnimationFrame(fitStage);
   if (matchMedia("(orientation: landscape)").matches && document.documentElement.requestFullscreen) {
@@ -866,3 +1034,4 @@ if (!state.project.nodes.length) {
   save(false);
   renderAll();
 }
+

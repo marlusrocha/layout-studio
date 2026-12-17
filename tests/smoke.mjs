@@ -24,3 +24,7 @@ if (failed.length) {
   process.exit(1);
 }
 console.log("Smoke tests concluídos.");
+
+
+// Chrome já instalado no executor Linux do GitHub.
+if (process.env.GITHUB_ACTIONS === "true") await import("./mobile.mjs");

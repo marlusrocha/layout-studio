@@ -93,7 +93,7 @@ Tipos iniciais:
 - Não converter CSS arbitrário.
 - O JSON canônico é a fonte de verdade.
 - O renderizador Android deverá interpretar o mesmo modelo.
-- Margem é armazenada como metadado de layout; em elementos absolutos não desloca o desenho automaticamente.
+- Margem uniforme desloca a origem e reduz a área disponível nos dois lados.
 - Escala Android será uniforme a partir de 1920×1080.
 
 ## Limitações conhecidas da primeira base
@@ -124,3 +124,12 @@ Primeira implementação limpa:
 - conclusão: `success`;
 - job `validate`: concluído com sucesso;
 - verificações: sintaxe JavaScript, smoke tests e servidor HTTP estático.
+
+
+## Revisão móvel de 17/12/2026
+- Desenho 16:9 no topo. Opções reúne ferramentas. Abas contextuais em Editar.
+- Corrigido arraste com startX/startY e captura no stage estável. Grade e réguas ficam no canvas sobre o player, fora da prévia.
+- fillW e fillH são opcionais. Limites internos descontam borda e padding do pai e margem do filho duas vezes por eixo. X/Y partem dessa origem. Alinhamento pontual pelo pai ou irmão. Alterar tamanho manualmente desativa o preenchimento no eixo.
+- Texto aceita vertical, tracking (px), leading (%), wrap, decoration, transform e fontStyle. borderStyle define traço. Antigos projetos com margem passam a exibir deslocamento.
+- URLs de assets versionadas para evitar mistura de JS e HTML no navegador. Sem service worker.
+- tests/mobile.mjs usa Chrome no Actions com iframe de 390 px para testar largura, preenchimento, grade, texto, alinhamento e prévia. Dependência de fontes externas removida apenas no teste.

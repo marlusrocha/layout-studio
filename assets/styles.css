@@ -70,3 +70,36 @@ body.preview #app{background:#000}body.preview .topbar,body.preview .toolbar,bod
 @media (orientation:landscape) and (max-height:500px) and (max-width:900px){
   .workspace{flex-basis:46vh}.topbar{height:42px}.toolbar{padding-block:3px}.bottom-nav{padding-bottom:4px}.bottom-nav button{min-height:42px}
 }
+
+[hidden]{display:none!important}
+.stage-frame{overflow:hidden;margin:auto}
+#guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.preview #guides,.preview .resize-handle{display:none}
+.preview .type-container>.node-content{border:none}
+.node.type-player>.node-content{background:linear-gradient(145deg,#ffffff06,#ffffff16);color:inherit}
+.node.type-image>.node-content{background:none}
+.node>.node-content{border-radius:inherit;overflow-wrap:anywhere}
+body:not(.preview) .workspace{padding:0;display:block;min-height:0}
+@media(max-width:699px){
+ body:not(.preview) .workspace{flex:0 0 56.25vw}
+}
+@media(min-width:700px){
+ body:not(.preview) .workspace{display:flex}
+}
+.selection-bar{gap:3px;padding:3px 5px;min-height:40px}
+.selection-bar strong{font-size:11px}
+.selection-actions button{min-height:34px;height:34px;padding:4px;font-size:12px}
+.selection-actions .icon-button{width:34px}
+.toolbar,.toggle-row{flex-wrap:wrap}
+.toolbar{margin-bottom:6px}
+#tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+#tabs button,.property-grid button{font-size:12px;min-height:36px;padding:4px}
+#tabs button{flex:auto}
+#tabs button.active{background:#493982;border-color:#ad98ff}
+.stepper{grid-template-columns:30px minmax(0,1fr) 30px}
+.stepper button{font-size:18px}
+.stepper input{padding:0;text-align:center;font-size:13px;appearance:textfield}
+.stepper input::-webkit-inner-spin-button{display:none}
+#reference{grid-column:1/-1}
+.resize-handle{right:0;bottom:0;width:60px;height:60px;max-width:45%;max-height:70%}
+.selection-bar strong{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
