@@ -114,3 +114,13 @@ Tipos iniciais:
 5. criar contrato de sincronização WebSocket;
 6. criar aplicativo exibidor Android TV/TV Stick;
 7. criar exportador Android.
+
+
+## Evidência de validação
+Primeira implementação limpa:
+- commit funcional: `b3d7e2fbc4c5a392f472a2bb047faaf2ee75b712`;
+- GitHub Actions: `Static validation`;
+- execução: `49988088616`;
+- conclusão: `success`;
+- job `validate`: concluído com sucesso;
+- verificações: sintaxe JavaScript, smoke tests e servidor HTTP estático.
