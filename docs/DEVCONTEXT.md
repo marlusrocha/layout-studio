@@ -136,3 +136,62 @@ Primeira implementação limpa:
 
 ## Dimensionamento de texto
 - autoW/autoH opcionais, medição DOM em unidades lógicas, limitadas ao pai; novos textos usam ambos e nowrap. Projetos existentes preservam dimensões até ativação manual. Edição manual e preenchimento desativam modo automático no eixo. Excesso clip/ellipsis. Validação funcional específica ainda pendente.
+
+## Estado real em 17/12/2026 (auditoria)
+- O workflow `Static validation` está vermelho no commit `69906bf` (run `50011034634`): o teste funcional `tests/mobile.mjs` falha em `irmão` (linha 47) porque `autoW/autoH` recalculam a altura dos textos do projeto de exemplo, que tinham altura explícita.
+- O GitHub Pages publicou a versão de `69906bf`; a última validação verde foi `77e3eec` (run `49990543019`).
+- Decisão: nenhuma funcionalidade nova entra antes de a Etapa 1 deixar o CI verde.
+
+## Plano v3.1 — base confiável primeiro
+Este plano substitui o roteiro anterior de "próximas etapas". Documentos: `docs/PROPOSTA_V3.1.md` (produto e etapas) e `docs/CONTRATO_LAYOUT.md` (modelo de dados e mapeamento Android).
+
+Objetivo em três camadas:
+1. editor web no celular (HTML/CSS/JS, estático);
+2. intermediário que traduz o JSON canônico para o Android;
+3. app exibidor na Android TV que reproduz o layout (e, depois, recebe atualizações).
+
+Decisão do intermediário: **renderizador em runtime** no app Android (Kotlin + Compose TV), lendo o mesmo JSON. Sem geração de XML/Java nesta fase. A paridade é garantida por fixtures (JSON + caixas esperadas) usadas pelo motor JS e pelo motor Kotlin.
+
+Contrato v3.1 (alvo):
+- tamanho por eixo: `fixed`, `wrap` (conteúdo real) e `match` (área útil do pai), com `min/max`;
+- caixa única: filho posicionado a partir de borda + padding + margem; área útil do pai desconta borda e padding;
+- `wrap` abraça o conteúdo (sem padding fantasma);
+- `anchor` + `position` no lugar de x/y fixos: o alinhamento em relação ao pai passa a ser semântico e independente de resolução;
+- `index` inteiro por irmão no lugar de `z` por timestamp;
+- cores normalizadas `#rrggbbaa`; fonte por token do tema;
+- tema tipográfico com Título 1–6, Corpo e Legenda;
+- estados por nó (`normal`, `focused`, `pressed`, `selected`, `disabled`);
+- listas com modelo de item e fonte de dados;
+- mídia por URL ou asset exportado; player com `url`, `autoplay`, `loop`, `muted`, `fit`.
+
+Guias:
+- remover a **régua fixa** (faixas de medição no topo/esquerda) e o botão "Réguas";
+- manter guias ancoradas em 9 pontos (cantos, meios e centro), com cotas de distância em tempo real;
+- desenhar as guias em SVG sobre o palco, fora da escala, para manter espessura e texto constantes;
+- o realce da seleção não depende mais das réguas.
+
+Tipografia:
+- tema com Título 1–6, Corpo e Legenda; cada estilo define fonte, tamanho, peso, entrelinha, tracking e caixa;
+- o elemento referencia o estilo e pode sobrescrever detalhes;
+- alterar o estilo no tema atualiza todos os elementos que o usam;
+- tamanho avulso continua disponível como opção secundária.
+
+Cores:
+- paleta circular (matiz/saturação) com luminosidade e alfa;
+- campo para hex/rgb/hsl/nome CSS com validação e prévia;
+- paleta pequena de padrões editáveis e recentes;
+- opção "transparente";
+- persistência em `#rrggbbaa`.
+
+Etapas:
+1. medidas reais + guias ancoradas + remoção da régua;
+2. tipografia com Título 1–6 + paleta circular e padrões editáveis;
+3. estados e efeitos (botão, checkbox, radio);
+4. componentes prontos e listas (canais, EPG, card, menu);
+5. imagem e vídeo (URL + assets);
+6. app Android TV: renderizador runtime Kotlin + Compose TV + fixtures;
+7. sincronização em tempo real.
+
+Ferramentas: HTML/CSS/JS no editor; Python 3.14 para validação de fixtures; Java 21 + Gradle 9.9.3 + SDK Android para o app; Node.js (a instalar) para testes automatizados do editor. Fontes e ícones passam a ser empacotados localmente.
+
+Fora de escopo nesta fase: seleção múltipla, agrupar/desagrupar, gradientes, guias inteligentes entre elementos, múltiplos projetos, PWA e exportador de código Android.
