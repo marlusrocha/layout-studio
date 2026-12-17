@@ -1,8 +1,9 @@
-# Contrato de layout — v3.1 (alvo)
+# Contrato de layout — v3.1
 
-Status: **proposta aprovada, ainda não implementada**. O formato gravado continua sendo
-`layout-studio/v3` até a Etapa 1 concluir a migração. Este documento define o alvo e serve
-de referência para o editor (JavaScript) e para o renderizador Android (Kotlin + Compose TV).
+Status: **Etapa 1 implementada no editor** (branch `feat/v3.1-etapa1`, migração v3 → v3.1 com
+backup). O formato gravado passa a ser `layout-studio/v3.1` (`version: 4`) após a publicação. Este
+documento define o contrato e serve de referência para o editor (JavaScript) e para o renderizador
+Android (Kotlin + Compose TV).
 
 ## 1. Princípios
 
@@ -18,7 +19,7 @@ de referência para o editor (JavaScript) e para o renderizador Android (Kotlin 
 ```json
 {
   "schema": "layout-studio/v3.1",
-  "version": 3,
+  "version": 4,
   "revision": 42,
   "canvas": {
     "width": 1920,
@@ -28,14 +29,14 @@ de referência para o editor (JavaScript) e para o renderizador Android (Kotlin 
   },
   "theme": {
     "typography": {
-      "h1": { "family": "roboto", "size": 72, "weight": 700, "leading": 1.15, "tracking": 0, "transform": "none" },
-      "h2": { "family": "roboto", "size": 56, "weight": 700, "leading": 1.18, "tracking": 0, "transform": "none" },
-      "h3": { "family": "roboto", "size": 44, "weight": 600, "leading": 1.2, "tracking": 0, "transform": "none" },
-      "h4": { "family": "roboto", "size": 36, "weight": 600, "leading": 1.22, "tracking": 0, "transform": "none" },
-      "h5": { "family": "roboto", "size": 30, "weight": 500, "leading": 1.25, "tracking": 0, "transform": "none" },
-      "h6": { "family": "roboto", "size": 26, "weight": 500, "leading": 1.25, "tracking": 0, "transform": "none" },
-      "body": { "family": "roboto", "size": 24, "weight": 400, "leading": 1.35, "tracking": 0, "transform": "none" },
-      "caption": { "family": "roboto", "size": 20, "weight": 400, "leading": 1.3, "tracking": 0, "transform": "none" }
+      "h1": { "family": "roboto", "size": 72, "weight": "700", "leading": 1.15, "tracking": 0, "transform": "none" },
+      "h2": { "family": "roboto", "size": 56, "weight": "700", "leading": 1.18, "tracking": 0, "transform": "none" },
+      "h3": { "family": "roboto", "size": 44, "weight": "600", "leading": 1.2, "tracking": 0, "transform": "none" },
+      "h4": { "family": "roboto", "size": 36, "weight": "600", "leading": 1.22, "tracking": 0, "transform": "none" },
+      "h5": { "family": "roboto", "size": 30, "weight": "500", "leading": 1.25, "tracking": 0, "transform": "none" },
+      "h6": { "family": "roboto", "size": 26, "weight": "500", "leading": 1.25, "tracking": 0, "transform": "none" },
+      "body": { "family": "roboto", "size": 24, "weight": "400", "leading": 1.35, "tracking": 0, "transform": "none" },
+      "caption": { "family": "roboto", "size": 20, "weight": "400", "leading": 1.3, "tracking": 0, "transform": "none" }
     },
     "palette": ["#ffffffff", "#151922ff", "#7c6cffff", "#58f4cdff"]
   },
@@ -138,7 +139,7 @@ pode ser aninhado em container.
   "border": { "width": 2, "color": "#ad98ffff", "style": "solid" },
   "padding": 0,
   "margin": 0,
-  "font": { "family": "roboto", "size": 42, "weight": 500, "style": "normal" },
+  "font": { "family": "roboto", "size": 42, "weight": "500", "style": "normal" },
   "text": {
     "align": "center",
     "vertical": "center",

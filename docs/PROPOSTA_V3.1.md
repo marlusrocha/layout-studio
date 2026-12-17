@@ -1,7 +1,7 @@
 # Proposta v3.1 — base confiável, depois recursos
 
 Atualizado: 2026-12-17
-Status: aprovada para execução; nada implementado além do que já existe na v3.
+Status: aprovada; Etapa 1 implementada na branch `feat/v3.1-etapa1` (ver `docs/DEVCONTEXT.md`). Etapas 2–7 pendentes.
 
 ## 1. Objetivo do produto
 

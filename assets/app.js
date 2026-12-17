@@ -1,98 +1,37 @@
+import {
+  LOGICAL_WIDTH, LOGICAL_HEIGHT, STORAGE_KEY, BACKUP_KEY, ANCHORS, clamp,
+  normalizeColor, normalizeFamily, defaultProject, makeNode, normalizeProject,
+  isLegacySchema, anchorFrom
+} from "./js/model.js";
+import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js";
+import { createDomMeasurer, ensureFonts } from "./js/measure.js";
+import { ICON_PATHS, icon } from "./js/icons.js";
+import { buildPropertiesView } from "./js/props-view.js";
+import { renderStageView, renderOverlayView } from "./js/stage-view.js";
+import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js";
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const STORAGE_KEY = "layout-studio-v3-project";
-const HISTORY_LIMIT = 30;
-const LOGICAL_WIDTH = 1920;
-const LOGICAL_HEIGHT = 1080;
-const clone = value => JSON.parse(JSON.stringify(value));
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const uid = () => crypto.randomUUID?.() || ("n-" + Date.now().toString(36) + Math.random().toString(36).slice(2));
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[ch]));
+const HISTORY_LIMIT = 40;
 
-function defaultProject() {
-  return {
-    schema: "layout-studio/v3",
-    version: 3,
-    coordinateSpace: { width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT, units: "reference-px", origin: "top-left" },
-    canvas: { width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT, background: "#151922", gridSize: 20 },
-    nodes: []
-  };
-}
-
-function baseStyle() {
-  return {
-    background: "#ffffff",
-    color: "#151922",
-    opacity: 100,
-    radius: 16,
-    borderWidth: 0,
-    borderColor: "#ffffff",
-    padding: 0,
-    margin: 0,
-    fontSize: 36,
-    fontFamily: "Roboto",
-    fontWeight: "500",
-    textAlign: "center"
-  };
-}
-
-function makeNode(type, parentId = null) {
-  const common = {
-    id: uid(), type, name: "", parentId,
-    x: 80, y: 80, w: 360, h: 120,
-    visible: true, locked: false, z: Date.now(),
-    style: baseStyle(),
-    props: { text: "", icon: "star", src: "", fit: "cover" }
-  };
-  if (type === "text") {
-    common.name = "Texto";
-    common.autoW = true; common.autoH = true; common.style.wrap = "nowrap";
-    common.w = 520; common.h = 90;
-    common.style.background = "transparent";
-    common.style.color = "#ffffff";
-    common.style.fontSize = 42;
-    common.props.text = "Novo texto";
-  } else if (type === "button") {
-    common.name = "Botão";
-    common.w = 320; common.h = 110;
-    common.style.background = "#ffffff";
-    common.style.radius = 22;
-    common.props.text = "Botão";
-  } else if (type === "icon") {
-    common.name = "Ícone";
-    common.w = 120; common.h = 120;
-    common.style.background = "transparent";
-    common.style.color = "#ffffff";
-    common.style.fontSize = 72;
-    common.props.icon = "star";
-  } else if (type === "image") {
-    common.name = "Imagem";
-    common.w = 360; common.h = 220;
-    common.style.background = "#2a3140";
-  } else if (type === "container") {
-    common.name = "Container";
-    common.w = 760; common.h = 320;
-    common.style.background = "#ffffff12";
-    common.style.borderWidth = 2;
-    common.style.borderColor = "#ffffff44";
-    common.style.radius = 20;
-  } else if (type === "player") {
-    common.name = "Player";
-    common.x = 0; common.y = 0;
-    common.w = parentId ? 800 : LOGICAL_WIDTH;
-    common.h = parentId ? 450 : LOGICAL_HEIGHT;
-    common.style.background = "#0b0d11";
-    common.style.color = "#d8dde7";
-    common.style.radius = 0;
-    common.z = 1;
-  }
-  return common;
-}
+const stage = $("#stage");
+const stageFrame = $("#stageFrame");
+const workspace = $("#workspace");
+const inspector = $("#inspector");
+const drawer = $("#drawer");
+const guides = $("#guides");
+const selectionOverlay = $("#selectionOverlay");
+const propertiesContent = $("#propertiesContent");
+const layersList = $("#layersList");
+const measurer = createDomMeasurer();
 
 const state = {
   project: defaultProject(),
   selectedId: null,
   activePanel: "insert",
+  section: "Medidas",
+  reference: "",
+  lastSelectedId: null,
   grid: false,
   snap: true,
   zoom: 1,
@@ -101,430 +40,37 @@ const state = {
   history: [],
   future: [],
   toastTimer: null,
-  drag: null,
-  resize: null,
+  resolved: new Map(),
+  pointer: null,
   stepHold: null,
-  inputSnapshotTaken: false
+  liveEditPath: null,
+  revision: 0,
+  loaded: false
 };
 
-const stage = $("#stage");
-const stageFrame = $("#stageFrame");
-const workspace = $("#workspace");
-const propertiesContent = $("#propertiesContent");
-const layersList = $("#layersList");
+function hydrateIcons(root = document) {
+  for (const el of $$("[data-icon]", root)) {
+    if (!el.firstElementChild) el.innerHTML = icon(el.dataset.icon);
+  }
+}
 
 function toast(message) {
   const el = $("#toast");
+  if (!el) return;
   el.textContent = message;
   el.classList.add("show");
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => el.classList.remove("show"), 1700);
+  state.toastTimer = setTimeout(() => el.classList.remove("show"), 1900);
 }
 
 function nodeById(id) {
   return state.project.nodes.find(node => node.id === id) || null;
 }
-
 function childrenOf(parentId) {
-  return state.project.nodes.filter(node => node.parentId === parentId).sort((a,b) => a.z - b.z);
+  return state.project.nodes.filter(node => node.parentId === parentId).sort((a, b) => a.index - b.index);
 }
-
-function selectedNode() {
-  return nodeById(state.selectedId);
-}
-
-function projectSnapshot() {
-  return JSON.stringify(state.project);
-}
-
-function pushHistory() {
-  const snapshot = projectSnapshot();
-  if (state.history.at(-1) === snapshot) return;
-  state.history.push(snapshot);
-  if (state.history.length > HISTORY_LIMIT) state.history.shift();
-  state.future = [];
-  updateHistoryButtons();
-}
-
-function undo() {
-  if (!state.history.length) return;
-  state.future.push(projectSnapshot());
-  state.project = normalizeProject(JSON.parse(state.history.pop()));
-  if (state.selectedId && !nodeById(state.selectedId)) state.selectedId = null;
-  save(false);
-  renderAll();
-}
-
-function redo() {
-  if (!state.future.length) return;
-  state.history.push(projectSnapshot());
-  state.project = normalizeProject(JSON.parse(state.future.pop()));
-  if (state.selectedId && !nodeById(state.selectedId)) state.selectedId = null;
-  save(false);
-  renderAll();
-}
-
-function updateHistoryButtons() {
-  $("#undoBtn").disabled = !state.history.length;
-  $("#redoBtn").disabled = !state.future.length;
-}
-
-function normalizeProject(raw) {
-  const fallback = defaultProject();
-  if (!raw || typeof raw !== "object") return fallback;
-  const nodes = Array.isArray(raw.nodes) ? raw.nodes.map((node, index) => {
-    const clean = {
-      ...makeNode(["text","button","icon","image","container","player"].includes(node.type) ? node.type : "text"),
-      ...node,
-      id: String(node.id || uid()),
-      parentId: node.parentId || null,
-      x: Number(node.x) || 0,
-      y: Number(node.y) || 0,
-      w: Math.max(1, Number(node.w) || 100),
-      h: Math.max(1, Number(node.h) || 50),
-      visible: node.visible !== false,
-      locked: node.locked === true,
-      z: Number(node.z) || index + 1,
-      style: { ...baseStyle(), ...(node.style || {}) },
-      props: { text:"",icon:"star",src:"",fit:"cover", ...(node.props || {}) }
-    };
-    return clean;
-  }) : [];
-  const validIds = new Set(nodes.map(n => n.id));
-  for (const node of nodes) if (node.parentId && !validIds.has(node.parentId)) node.parentId = null;
-  return {
-    schema: "layout-studio/v3",
-    version: 3,
-    coordinateSpace: { width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT, units: "reference-px", origin: "top-left" },
-    canvas: { ...fallback.canvas, ...(raw.canvas || {}), width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT },
-    nodes
-  };
-}
-
-function save(showToast = false) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.project));
-  if (showToast) toast("Projeto salvo");
-}
-
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) state.project = normalizeProject(JSON.parse(raw));
-  } catch (error) {
-    console.warn("Falha ao carregar projeto local", error);
-    state.project = defaultProject();
-  }
-}
-
-let rulers = true, section = "Medidas", reference = "", lastId;
-$("#tools").onclick = () => {
-  const drawer = $("#drawer");
-  drawer.hidden = !drawer.hidden;
-  $("#inspector").scrollTop = 0;
-};
-$("#screen").onclick = () => { $("#drawer").hidden=true; setSelected(null); };
-$("#rulers").onclick = event => {
-  rulers = !rulers;
-  event.currentTarget.classList.toggle("active",rulers);
-  drawGuides();
-};
-
-function drawGuides(){
-  const canvas = $("#guides"), scale = state.scale;
-  const w = 1920*scale, h = 1080*scale;
-  canvas.width = Math.round(w*2);
-  canvas.height = Math.round(h*2);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(2,2);
-  if(state.grid){
-    const step = clamp(Number(state.project.canvas.gridSize)||20,5,200);
-    ctx.strokeStyle = "#76ddff88";
-    ctx.lineWidth = .65;
-    ctx.beginPath();
-    for(let x=step;x<1920;x+=step){ctx.moveTo(x*scale,0);ctx.lineTo(x*scale,h)}
-    for(let y=step;y<1080;y+=step){ctx.moveTo(0,y*scale);ctx.lineTo(w,y*scale)}
-    ctx.stroke();
-  }
-  if(!rulers) return;
-  ctx.fillStyle="#10131ad9";
-  ctx.fillRect(0,0,w,14);ctx.fillRect(0,14,14,h);
-  for(const vertical of [false,true]){
-    ctx.save();
-    if(vertical) ctx.transform(0,1,1,0,0,0);
-    ctx.fillStyle="#ebefff";ctx.font="9px sans-serif";
-    for(let i=0;i<(vertical?1080:1920);i+=60){
-      const t=i*scale;
-      ctx.fillRect(t,11,1,3);
-      if(i%240===0 && (!vertical || i)){
-        ctx.save();ctx.translate(t+2,9);
-        if(vertical){ctx.scale(1,-1);ctx.translate(0,4)}
-        ctx.fillText(i,0,0);ctx.restore();
-      }
-    }
-    ctx.restore();
-  }
-  const box=stage.querySelector(".selected")?.getBoundingClientRect();
-  if(box){
-    const origin=stage.getBoundingClientRect();
-    ctx.fillStyle="#58f4cd";
-    ctx.fillRect(box.left-origin.left,11,box.width,3);
-    ctx.fillRect(11,box.top-origin.top,3,box.height);
-  }
-}
-
-function inset(node){
-  return Number(node.style.padding||0)+Number(node.style.borderWidth||0);
-}
-function offset(node){
-  const parent=nodeById(node.parentId);
-  return Number(node.style.margin||0)+Number(parent?.style.padding||0);
-}
-function position(node,axis){
-  return node[axis]+Number(node.style.margin||0);
-}
-function align(node,action){
-  const sibling=childrenOf(node.parentId).find(n=>n.id===reference && n!==node);
-  const bounds=parentBounds(node);
-  const horizontal=["Esquerda","Centro X","Direita"].includes(action);
-  const axis=horizontal?"x":"y", size=horizontal?"w":"h";
-  const start=sibling?position(sibling,axis)-Number(node.style.margin||0):0;
-  const span=(sibling||bounds)[size];
-  const ratio=["Esquerda","Topo"].includes(action)?0:action.startsWith("Centro")?.5:1;
-  node[horizontal?"fillW":"fillH"]=false;
-  node[axis]=Math.round(start+(span-node[size])*ratio);
-}
-
-function fitStage() {
-  const rect = workspace.getBoundingClientRect();
-  const padding = 0;
-  const availableW = Math.max(120, rect.width - padding * 2);
-  const availableH = Math.max(80, rect.height - padding * 2);
-  state.fitScale = Math.min(availableW / LOGICAL_WIDTH, availableH / LOGICAL_HEIGHT);
-  state.scale = clamp(state.fitScale * (document.body.classList.contains("preview") ? 1 : state.zoom), 0.05, 3);
-  stage.style.transform = `scale(${state.scale})`;
-  stageFrame.style.width = `${LOGICAL_WIDTH * state.scale}px`;
-  stageFrame.style.height = `${LOGICAL_HEIGHT * state.scale}px`;
-  drawGuides();
-  $("#zoomValue").textContent = Math.round(state.zoom * 100) + "%";
-}
-
-function setZoom(next) {
-  state.zoom = clamp(Math.round(next * 100) / 100, .5, 2.5);
-  fitStage();
-}
-
-function renderStage() {
-  stage.innerHTML = "";
-  stage.style.backgroundColor = state.project.canvas.background;
-
-  const roots = childrenOf(null);
-  for (const node of roots) enforceNodeBounds(node);
-  for (const node of roots) stage.append(createNodeElement(node));
-  drawGuides();
-}
-
-function createNodeElement(node) {
-  const el = document.createElement("div");
-  el.className = `node type-${node.type}`;
-  el.dataset.id = node.id;
-  if (node.id === state.selectedId) el.classList.add("selected");
-  if (node.locked) el.classList.add("locked");
-  if (!node.visible) el.hidden = true;
-  Object.assign(el.style, {
-    left: offset(node)+node.x + "px",
-    top: offset(node)+node.y + "px",
-    width: node.w + "px",
-    height: node.h + "px",
-    zIndex: "0",
-    opacity: String(clamp(Number(node.style.opacity) || 0, 0, 100) / 100),
-    background: node.style.background,
-    color: node.style.color,
-    borderRadius: (Number(node.style.radius) || 0) + "px",
-    border: `${Number(node.style.borderWidth) || 0}px ${node.style.borderStyle||"solid"} ${node.style.borderColor}`,
-
-    fontFamily: node.style.fontFamily,
-    fontSize: (Number(node.style.fontSize) || 16) + "px",
-    fontWeight: node.style.fontWeight,
-    textAlign: node.style.textAlign
-  });
-
-  const content = document.createElement("div");
-  content.className = "node-content";
-  content.style.justifyContent = ({left:"flex-start",center:"center",right:"flex-end"}[node.style.textAlign] || "center");
-  content.style.padding = (Number(node.style.padding) || 0) + "px";
-
-  if (node.type === "text" || node.type === "button") {
-    const t=document.createElement("span"), st=node.style;
-    t.textContent=node.props.text;
-    Object.assign(t.style,{
-      minWidth:"0",maxWidth:"100%",fontStyle:st.fontStyle,
-      textDecoration:st.decoration,textTransform:st.transform,
-      lineHeight:st.leading?st.leading/100:"normal",
-      letterSpacing:(st.tracking||0)+"px",whiteSpace:st.wrap||"pre-wrap",overflow:"hidden",textOverflow:st.overflow||"clip"
-    });
-    content.style.alignItems=st.vertical||"center";
-    content.append(t);
-  } else if (node.type === "icon") {
-    const icon = document.createElement("span");
-    icon.className = "mi";
-    icon.style.fontSize = "1em";
-    icon.textContent = node.props.icon || "star";
-    content.append(icon);
-  } else if (node.type === "image") {
-    if (node.props.src) {
-      const img = document.createElement("img");
-      img.src = node.props.src;
-      img.alt = node.name;
-      img.style.objectFit = node.props.fit || "cover";
-      content.append(img);
-    } else {
-      const icon = document.createElement("span");
-      icon.className = "mi";
-      icon.style.fontSize = "64px";
-      icon.textContent = "image";
-      content.append(icon);
-    }
-  }
-  el.append(content);
-
-  for (const child of childrenOf(node.id)) el.append(createNodeElement(child));
-
-  if (node.id === state.selectedId && !node.locked && !document.body.classList.contains("preview")) {
-    const handle = document.createElement("div");
-    handle.className = "resize-handle";
-    handle.dataset.resize = node.id;
-    el.append(handle);
-  }
-
-  el.addEventListener("pointerdown", onNodePointerDown);
-  return el;
-}
-
-function parentBounds(node) {
-  const parent = node.parentId ? nodeById(node.parentId) : null;
-  const gap=2*((parent?inset(parent):0)+Number(node.style.margin||0));
-  return {w:Math.max(1,(parent?.w??1920)-gap),h:Math.max(1,(parent?.h??1080)-gap)};
-}
-
-function snapValue(value) {
-  if (!state.snap) return Math.round(value);
-  const size = Number(state.project.canvas.gridSize) || 20;
-  return Math.round(value / size) * size;
-}
-
-function onNodePointerDown(event) {
-  if (document.body.classList.contains("preview")) return;
-  const target = event.currentTarget;
-  const id = target.dataset.id;
-  const node = nodeById(id);
-  if (!node || node.locked) return;
-
-  event.stopPropagation();
-  setSelected(id);
-
-  if (event.target.closest(".resize-handle")) {
-    startResize(event, node);
-    return;
-  }
-
-  pushHistory();
-  const start = { startX: event.clientX, startY: event.clientY, nodeX: node.x, nodeY: node.y };
-  state.drag = { id, pointerId: event.pointerId, ...start };
-  stage.setPointerCapture?.(event.pointerId);
-}
-
-function startResize(event, node) {
-  event.stopPropagation();
-  pushHistory();
-  state.resize = {
-    id: node.id,
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    w: node.w,
-    h: node.h
-  };
-  stage.setPointerCapture?.(event.pointerId);
-}
-
-window.addEventListener("pointermove", event => {
-  if ((state.drag||state.resize)?.pointerId!==event.pointerId) return;
-  if (state.drag) {
-    const node = nodeById(state.drag.id);
-    if (!node) return;
-    const dx = (event.clientX - state.drag.startX) / state.scale;
-    const dy = (event.clientY - state.drag.startY) / state.scale;
-    const bounds = parentBounds(node);
-    node.x = clamp(snapValue(state.drag.nodeX + dx), 0, Math.max(0, bounds.w - node.w));
-    node.y = clamp(snapValue(state.drag.nodeY + dy), 0, Math.max(0, bounds.h - node.h));
-    enforceNodeBounds(node);
-    renderStage();
-    updateSelectionSummary();
-  } else if (state.resize) {
-    const node = nodeById(state.resize.id);
-    if (!node) return;
-    const dx = (event.clientX - state.resize.startX) / state.scale;
-    const dy = (event.clientY - state.resize.startY) / state.scale;
-    const bounds = parentBounds(node);
-    if(Math.abs(dx)>3) {node.fillW=false;node.autoW=false;}
-    if(Math.abs(dy)>3) {node.fillH=false;node.autoH=false;}
-    node.w = clamp(snapValue(state.resize.w + dx), 20, Math.max(20, bounds.w - node.x));
-    node.h = clamp(snapValue(state.resize.h + dy), 20, Math.max(20, bounds.h - node.y));
-    enforceNodeBounds(node);
-    renderStage();
-    updateSelectionSummary();
-  }
-});
-
-for(const end of ["pointerup","pointercancel"]) window.addEventListener(end, event => {
-  if ((state.drag||state.resize)?.pointerId!==event.pointerId) return;
-  if (state.drag || state.resize) {
-    state.drag = null;
-    state.resize = null;
-    save(false);
-    renderProperties();
-  }
-});
-
-stage.addEventListener("pointerdown", event => {
-  if (event.target === stage) setSelected(null);
-});
-
-function setSelected(id) {
-  state.selectedId = id;
-  setPanel("properties");
-  renderStage();
-  updateSelectionSummary();
-  if (state.activePanel === "properties") renderProperties();
-  renderLayers();
-}
-
-function updateSelectionSummary() {
-  const node = selectedNode();
-  $("#selectionName").textContent = node ? `${node.name} · X ${node.x} Y ${node.y} · ${node.w}×${node.h}` : "Tela 1920×1080";
-  $("#deleteBtn").disabled = !node;
-  $("#duplicateBtn").disabled = !node;
-}
-
-function addNode(type) {
-  const selected = selectedNode();
-  const parentId = selected?.type === "container" ? selected.id : null;
-  pushHistory();
-  const node = makeNode(type, parentId);
-  if (parentId) {
-    node.x = 30; node.y = 30;
-    const parent = nodeById(parentId);
-    node.w = Math.min(node.w, Math.max(40, parent.w - 60));
-    node.h = Math.min(node.h, Math.max(40, parent.h - 60));
-  }
-  enforceNodeBounds(node);
-  state.project.nodes.push(node);
-  state.selectedId = node.id;
-  save(false);
-  setPanel("properties");
-  renderAll();
-  toast(parentId ? "Elemento criado dentro do container" : "Elemento adicionado");
-}
+function selectedNode() { return nodeById(state.selectedId); }
+function resolvedOf(id) { return state.resolved.get(id) || null; }
 
 function descendantIds(id) {
   const out = [];
@@ -538,462 +84,198 @@ function descendantIds(id) {
   return out;
 }
 
-function deleteSelected() {
-  const node = selectedNode();
-  if (!node) return;
-  pushHistory();
-  const ids = new Set([node.id, ...descendantIds(node.id)]);
-  state.project.nodes = state.project.nodes.filter(item => !ids.has(item.id));
-  state.selectedId = null;
+// ---------- histórico e persistência ----------
+function projectSnapshot() { return JSON.stringify(state.project); }
+function updateHistoryButtons() {
+  $("#undoBtn").disabled = !state.history.length;
+  $("#redoBtn").disabled = !state.future.length;
+}
+function pushHistory() {
+  const snapshot = projectSnapshot();
+  if (state.history.at(-1) === snapshot) return;
+  state.history.push(snapshot);
+  if (state.history.length > HISTORY_LIMIT) state.history.shift();
+  state.future = [];
+  updateHistoryButtons();
+}
+function save(showToast = false) {
+  state.revision = Math.max(state.revision || 0, Math.max(0, Number(state.project.revision) || 0)) + 1;
+  state.project.revision = state.revision;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.project));
+  } catch (error) {
+    console.warn("Falha ao salvar projeto local", error);
+    if (showToast) toast("Não foi possível salvar localmente");
+    return;
+  }
+  if (showToast) toast("Projeto salvo");
+}
+function restoreSnapshot(json) {
+  state.project = normalizeProject(JSON.parse(json));
+  state.revision = Math.max(state.revision || 0, Number(state.project.revision) || 0);
+  if (state.selectedId && !nodeById(state.selectedId)) state.selectedId = null;
+  state.liveEditPath = null;
+  settle();
   save(false);
   renderAll();
-  toast("Elemento excluído");
+}
+function undo() {
+  if (!state.history.length) return;
+  state.future.push(projectSnapshot());
+  restoreSnapshot(state.history.pop());
+}
+function redo() {
+  if (!state.future.length) return;
+  state.history.push(projectSnapshot());
+  restoreSnapshot(state.future.pop());
+}
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch { raw = null; }
+  if (!raw) return { hadStored: false, migrated: false, invalidPreserved: false };
+  try {
+    const parsed = JSON.parse(raw);
+    const migrated = isLegacySchema(parsed);
+    const normalized = normalizeProject(parsed);
+    if (migrated) {
+      try { localStorage.setItem(BACKUP_KEY, raw); } catch { /* backup local opcional */ }
+    }
+    state.project = normalized;
+    state.revision = Math.max(0, Number(normalized.revision) || 0);
+    return { hadStored: true, migrated, invalidPreserved: false };
+  } catch (error) {
+    console.warn("Falha ao carregar projeto local", error);
+    try { localStorage.setItem(BACKUP_KEY, raw); } catch { /* backup local opcional */ }
+    state.project = defaultProject();
+    state.revision = 0;
+    return { hadStored: false, migrated: false, invalidPreserved: true };
+  }
 }
 
-function duplicateSelected() {
-  const source = selectedNode();
-  if (!source) return;
-  pushHistory();
-  const sourceIds = [source.id, ...descendantIds(source.id)];
-  const map = new Map(sourceIds.map(old => [old, uid()]));
-  const copies = state.project.nodes.filter(n => sourceIds.includes(n.id)).map(n => {
-    const copy = clone(n);
-    copy.id = map.get(n.id);
-    copy.parentId = n.id === source.id ? n.parentId : map.get(n.parentId);
-    copy.name = n.id === source.id ? n.name + " cópia" : n.name;
-    if (n.id === source.id) { copy.x += 30; copy.y += 30; }
-    copy.z = Date.now() + Math.random();
-    return copy;
+// ---------- layout e renderização ----------
+function settle() {
+  state.resolved = settleProject(state.project, measurer);
+  return state.resolved;
+}
+function overlayContext() {
+  return {
+    guides, selectionOverlay,
+    project: state.project,
+    resolved: state.resolved,
+    selectedId: state.selectedId,
+    scale: state.scale,
+    grid: state.grid,
+    preview: document.body.classList.contains("preview"),
+    onResizePointerDown
+  };
+}
+function renderOverlay() { renderOverlayView(overlayContext()); }
+function renderStage() {
+  state.resolved = resolveLayout(state.project, measurer);
+  renderStageView({
+    stage,
+    project: state.project,
+    resolved: state.resolved,
+    selectedId: state.selectedId,
+    preview: document.body.classList.contains("preview"),
+    childrenOf,
+    onNodePointerDown
   });
-  state.project.nodes.push(...copies);
-  state.selectedId = map.get(source.id);
-  enforceNodeBounds(selectedNode());
-  save(false);
-  renderAll();
-  toast("Elemento duplicado");
+  renderOverlay();
 }
-
-function setPanel(name) {
-  $("#inspector").scrollTop=0;
-  state.activePanel = name;
-  $$(".panel").forEach(panel => panel.hidden = panel.dataset.panel !== name);
-  $$(".bottom-nav button").forEach(button => button.classList.toggle("active", button.dataset.tab === name));
-  if (name === "properties") renderProperties();
-  if (name === "layers") renderLayers();
+function updateSelectionSummary() {
+  const node = selectedNode();
+  const res = node ? resolvedOf(node.id) : null;
+  if (!res) {
+    $("#selectionName").textContent = "Tela 1920×1080";
+  } else {
+    const x = Math.round(res.anchorRelX);
+    const y = Math.round(res.anchorRelY);
+    const right = Math.round(res.parentContent.w - res.anchorRelX);
+    const bottom = Math.round(res.parentContent.h - res.anchorRelY);
+    $("#selectionName").textContent =
+      `${node.name} · ${Math.round(res.w)}×${Math.round(res.h)} · ${String(node.anchor).toUpperCase()} X ${x} Y ${y} · →${right} ↓${bottom}`;
+  }
+  $("#deleteBtn").disabled = !node;
+  $("#duplicateBtn").disabled = !node;
 }
-
-function stepper(label, path, value, step = 1, min = -99999, max = 99999) {
-  return `<div class="field"><label>${escapeHtml(label)}</label><div class="stepper">
-    <button data-step-path="${path}" data-step-delta="-${step}" data-min="${min}" data-max="${max}">−</button>
-    <input aria-label="${escapeHtml(label)}" type="number" inputmode="numeric" data-path="${path}" min="${min}" max="${max}" value="${escapeHtml(value)}">
-    <button data-step-path="${path}" data-step-delta="${step}" data-min="${min}" data-max="${max}">+</button>
-  </div></div>`;
-}
-
-function inputField(label, path, value, type = "text", extra = "") {
-  if(type==="color") value=String(value).startsWith("#")?value.slice(0,7):"#000000";
-  return `<div class="field"><label>${escapeHtml(label)}</label><input data-path="${path}" type="${type}" value="${escapeHtml(value)}" ${extra}></div>`;
-}
-
-function selectField(label, path, value, options) {
-  return `<div class="field"><label>${escapeHtml(label)}</label><select data-path="${path}">${options.map(([v,t]) => `<option value="${escapeHtml(v)}" ${String(v)===String(value)?"selected":""}>${escapeHtml(t)}</option>`).join("")}</select></div>`;
-}
-
 function renderProperties() {
   const node = selectedNode();
   if (!node) {
-    propertiesContent.innerHTML = `
-      <section class="property-section">
-        <h3>Tela</h3>
-        <div class="property-grid">
-          ${inputField("Fundo","canvas.background",state.project.canvas.background,"color")}
-          ${stepper("Grade","canvas.gridSize",state.project.canvas.gridSize,5,5,200)}
-          <div class="field full"><label>Resolução lógica</label><input value="1920 × 1080 (fixa)" disabled></div>
-        </div>
-      </section>`;
+    state.lastSelectedId = null;
+    propertiesContent.innerHTML = buildPropertiesView({ node: null, project: state.project, section: state.section }).html;
     return;
   }
-
-  if(lastId!==node.id){
-    lastId=node.id;
-    reference="";
-    section="Medidas";
+  if (state.lastSelectedId !== node.id) {
+    state.lastSelectedId = node.id;
+    state.section = "Medidas";
+    state.reference = "";
   }
-  const typeSpecific = [];
-  if (node.type === "text" || node.type === "button") {
-    typeSpecific.push(`<div class="field full"><label>Texto</label><textarea data-path="props.text" rows="2">${escapeHtml(node.props.text)}</textarea></div>`);
-  }
-  if (node.type === "icon") {
-    typeSpecific.push(inputField("Material Symbol","props.icon",node.props.icon));
-  }
-  if (node.type === "image") {
-    typeSpecific.push(`<div class="field full"><label>Imagem</label><input id="imageFile" type="file" accept="image/*"></div>`);
-    typeSpecific.push(selectField("Ajuste","props.fit",node.props.fit,[["cover","Preencher"],["contain","Conter"],["fill","Esticar"]]));
-  }
-
-  propertiesContent.innerHTML = `
-    <section class="property-section">
-      <h3>Elemento · ${escapeHtml(node.type)}</h3>
-      <div class="property-grid">
-        ${inputField("Nome","name",node.name)}
-        ${selectField("Pai","parentId",node.parentId || "", [["","Tela"],...state.project.nodes.filter(n=>n.type==="container"&&n.id!==node.id&&!descendantIds(node.id).includes(n.id)).map(n=>[n.id,n.name])])}
-        ${["text","button"].includes(node.type)?"":typeSpecific.join("")}
-      </div>
-    </section>
-    <section class="property-section">
-      <h3>Posição e tamanho</h3>
-      <div class="property-grid">
-        <button data-action="fillW" class="${node.fillW?"active":""}">Largura 100%</button>
-        <button data-action="fillH" class="${node.fillH?"active":""}">Altura 100%</button>
-        ${["text","button"].includes(node.type)?'<button data-action="autoW" class="'+(node.autoW?'active':'')+'">Largura automática</button><button data-action="autoH" class="'+(node.autoH?'active':'')+'">Altura automática</button>':""}
-        ${stepper("X","x",node.x,1,0,LOGICAL_WIDTH)}
-        ${stepper("Y","y",node.y,1,0,LOGICAL_HEIGHT)}
-        ${stepper("Largura","w",node.w,1,20,LOGICAL_WIDTH)}
-        ${stepper("Altura","h",node.h,1,20,LOGICAL_HEIGHT)}
-      </div>
-    </section>
-    <section class="property-section">
-      <h3>Estilo</h3>
-      <div class="property-grid">
-        ${inputField("Fundo","style.background",node.style.background,"color")}
-        ${inputField("Cor","style.color",node.style.color,"color")}
-        ${stepper("Opacidade","style.opacity",node.style.opacity,1,0,100)}
-        ${stepper("Cantos","style.radius",node.style.radius,1,0,300)}
-        ${stepper("Borda","style.borderWidth",node.style.borderWidth,1,0,50)}
-        ${inputField("Cor da borda","style.borderColor",node.style.borderColor,"color")}
-        <button data-action="clear">Fundo transparente</button>
-        ${selectField("Traço","style.borderStyle",node.style.borderStyle,[["solid","Contínuo"],["dashed","Tracejado"],["dotted","Pontilhado"]])}
-      </div></section>
-      <section class="property-section"><h3>Espaçamento</h3><div class="property-grid">
-        ${stepper("Padding","style.padding",node.style.padding,1,0,200)}
-        ${stepper("Margem externa","style.margin",node.style.margin,1,0,200)}
-      </div>
-    </section>
-    <section class="property-section">
-      <h3>Texto e ícone</h3>
-      <div class="property-grid">
-        ${["text","button"].includes(node.type)?typeSpecific.join(""):""}
-        ${inputField("Cor","style.color",node.style.color,"color")}
-        ${stepper("Tamanho","style.fontSize",node.style.fontSize,1,8,240)}
-        ${selectField("Vertical","style.vertical",node.style.vertical||"center",[["flex-start","Topo"],["center","Centro"],["flex-end","Base"]])}
-        ${selectField("Fonte","style.fontFamily",node.style.fontFamily,[["Roboto","Roboto"],["Roboto Condensed","Roboto Condensed"],["Montserrat","Montserrat"],["Inter","Inter"],["sans-serif","Sistema"]])}
-        ${selectField("Peso","style.fontWeight",node.style.fontWeight,[["400","Normal"],["500","Médio"],["600","Semibold"],["700","Negrito"]])}
-        ${selectField("Alinhamento","style.textAlign",node.style.textAlign,[["left","Esquerda"],["center","Centro"],["right","Direita"]])}
-      </div>
-    </section>
-    <section class="property-section">
-      <h3>Comportamento</h3>
-      <div class="property-grid">
-        <div class="field full"><div class="toggle-row">
-          <button data-action="toggle-visible" class="${node.visible?"active":""}"><span class="mi">visibility</span> Visível</button>
-          <button data-action="toggle-locked" class="${node.locked?"active":""}"><span class="mi">lock</span> Bloqueado</button>
-          <button data-action="to-root" ${node.parentId?"":"disabled"}><span class="mi">move_up</span> Mover para tela</button>
-        </div></div>
-      </div>
-    </section>`;
-
-  const [element,dimensions,style,spacing,typography,behavior]=propertiesContent.children;
-  const alignment=document.createElement("section");
-  alignment.className="property-section";
-  const siblings=childrenOf(node.parentId).filter(n=>n!==node);
-  if(!siblings.some(n=>n.id===reference)) reference="";
-  alignment.innerHTML=`<h3>Alinhar em relação a</h3><div class="property-grid">
-    <select class="full" id="reference"><option value="">${escapeHtml(nodeById(node.parentId)?.name||"Tela")} (pai)</option>
-    ${siblings.map((n,i)=>`<option value="${escapeHtml(n.id)}" ${reference===n.id?"selected":""}>${i+1} · ${escapeHtml(n.name)}</option>`).join("")}</select>
-    ${["Esquerda","Topo","Centro X","Centro Y","Direita","Base"].map(a=>`<button data-action="align:${a}">${a}</button>`).join("")}
-    </div>`;
-  alignment.querySelector("select").onchange=e=>reference=e.target.value;
-  const groups={Medidas:[dimensions],Alinhar:[alignment]};
-  const st=node.style;
-  if(["text","button"].includes(node.type)){
-    groups.Texto=[typography];
-    typography.querySelector("h3").textContent="Texto";
-    typography.lastElementChild.innerHTML+=
-      stepper("Entrelinhas (%)","style.leading",st.leading||120,1,50,400)+
-      stepper("Entre letras","style.tracking",st.tracking||0,1,-20,100)+
-      selectField("Estilo","style.fontStyle",st.fontStyle,[["normal","Normal"],["italic","Itálico"]])+
-      selectField("Decoração","style.decoration",st.decoration,[["none","Nenhuma"],["underline","Sublinhado"],["line-through","Tachado"]])+
-      selectField("Caixa","style.transform",st.transform,[["none","Original"],["uppercase","Maiúsculas"],["lowercase","Minúsculas"],["capitalize","Iniciais"]])+
-      selectField("Quebra","style.wrap",st.wrap,[["pre-wrap","Automática"],["nowrap","Sem quebra"],["pre","Manual"]])+selectField("Excesso","style.overflow",st.overflow||"clip",[["clip","Cortar"],["ellipsis","Reticências"]]);
-  }
-  groups.Estilo=[style];
-  groups.Espaço=[spacing];
-  const label=({icon:"Ícone",image:"Imagem",player:"Player",container:"Contêiner"})[node.type]||"Elemento";
-  element.querySelector("h3").textContent=label;
-  groups[label]=[element,behavior];
-  if(node.type==="icon") groups[label].splice(1,0,typography);
-  if(!groups[section]) section="Medidas";
-  const tabs=document.createElement("div");
-  tabs.id="tabs";
-  for(const name of Object.keys(groups)){
-    const btn=document.createElement("button");
-    btn.textContent=name;
-    btn.classList.toggle("active",section===name);
-    btn.onclick=()=>{section=name;renderProperties()};
-    tabs.append(btn);
-  }
-  propertiesContent.replaceChildren(tabs,...groups[section]);
-
-  const imageFile = $("#imageFile", propertiesContent);
-  if (imageFile) imageFile.addEventListener("change", handleImageFile);
+  const res = resolvedOf(node.id);
+  if (!res) return;
+  const siblings = childrenOf(node.parentId).filter(n => n.id !== node.id);
+  if (!siblings.some(n => n.id === state.reference)) state.reference = "";
+  const parent = node.parentId ? nodeById(node.parentId) : null;
+  const view = buildPropertiesView({
+    node, res, project: state.project, section: state.section,
+    reference: state.reference, siblings, parentName: parent?.name || "Pai",
+    descendants: descendantIds(node.id)
+  });
+  state.section = view.section;
+  propertiesContent.innerHTML = view.html;
 }
-
-function getPath(path) {
-  if (path.startsWith("canvas.")) return state.project.canvas[path.split(".")[1]];
-  const node = selectedNode();
-  if (!node) return undefined;
-  return path.split(".").reduce((obj,key) => obj?.[key], node);
-}
-
-function setPath(path, value, shouldRender = true) {
-  if (path.startsWith("canvas.")) {
-    state.project.canvas[path.split(".")[1]] = value;
-  } else {
-    const node = selectedNode();
-    if (!node) return;
-    if(path==="w") {node.fillW=false;node.autoW=false;}
-    if(path==="h") {node.fillH=false;node.autoH=false;}
-    const keys = path.split(".");
-    let target = node;
-    for (let i=0;i<keys.length-1;i++) target = target[keys[i]];
-    target[keys.at(-1)] = value;
-    enforceNodeBounds(node);
-  }
-  save(false);
-  if (shouldRender) {
-    renderStage();
-    updateSelectionSummary();
-    if (state.activePanel === "layers") renderLayers();
-  }
-}
-
-function enforceNodeBounds(node) {
-  if (!node) return;
-  const bounds = parentBounds(node);
-  if (node.type==="text" || node.type==="button") {
-    const st=node.style, probe=document.createElement("span");
-    Object.assign(probe.style,{position:"fixed",visibility:"hidden",display:"inline-block",fontFamily:st.fontFamily,fontSize:st.fontSize+"px",fontWeight:st.fontWeight,fontStyle:st.fontStyle,letterSpacing:(st.tracking||0)+"px",lineHeight:st.leading?String(st.leading/100):"normal",whiteSpace:node.autoW?"pre":(st.wrap||"pre-wrap"),textTransform:st.transform});
-    probe.textContent=node.props.text||" ";
-    document.body.append(probe);
-    const extra=2*inset(node);
-    if(node.autoW&&!node.fillW) node.w=Math.ceil(probe.getBoundingClientRect().width+extra);
-    if(!node.autoW) probe.style.maxWidth=Math.max(1,node.w-extra)+"px";
-    if(node.autoH&&!node.fillH) node.h=Math.ceil(probe.getBoundingClientRect().height+extra);
-    probe.remove();
-  }
-  node.w = node.fillW?bounds.w:clamp(Number(node.w)||20,1,bounds.w);
-  node.h = node.fillH?bounds.h:clamp(Number(node.h)||20,1,bounds.h);
-  node.x = clamp(Number(node.x)||0,0,Math.max(0,bounds.w-node.w));
-  node.y = clamp(Number(node.y)||0,0,Math.max(0,bounds.h-node.h));
-  for(const child of childrenOf(node.id)) enforceNodeBounds(child);
-}
-
-function coerceValue(path, raw) {
-  const numeric = ["x","y","w","h","style.opacity","style.radius","style.borderWidth","style.padding","style.margin","style.fontSize","canvas.gridSize"];
-  if (numeric.includes(path)) return Number(raw);
-  return raw;
-}
-
-propertiesContent.addEventListener("input",event=>{
-  const field=event.target;
-  if(field.matches("textarea[data-path],input[type=color][data-path],input[type=text][data-path]"))
-    setPath(field.dataset.path,field.value);
-});
-propertiesContent.addEventListener("focusin", event => {
-  if (event.target.matches("[data-path]")) {
-    state.inputSnapshotTaken = false;
-    pushHistory();
-    state.inputSnapshotTaken = true;
-  }
-});
-
-propertiesContent.addEventListener("change", event => {
-  const input = event.target.closest("[data-path]");
-  if (!input) return;
-  const path = input.dataset.path;
-  let value = input.type==="number"?clamp(Math.round(+input.value),+input.min,+input.max):coerceValue(path, input.value);
-  if (path === "parentId") {
-    const node = selectedNode();
-    if (!node) return;
-    pushHistory();
-    node.parentId = value || null;
-    node.x = 20; node.y = 20;
-    enforceNodeBounds(node);
-    save(false);
-    renderAll();
-    return;
-  }
-  setPath(path, value);
-  if(input.type==="number") renderProperties();
-});
-
-propertiesContent.addEventListener("click", event => {
-  const action = event.target.closest("[data-action]")?.dataset.action;
-  if (!action) return;
-  const node = selectedNode();
-  if (!node) return;
-  pushHistory();
-  if(action==="clear") node.style.background="transparent";
-  if(action==="fillW"||action==="fillH") {node[action]=!node[action];if(node[action]) node[action==="fillW"?"autoW":"autoH"]=false;}
-  if(action==="autoW"||action==="autoH") {node[action]=!node[action];if(node[action]) node[action==="autoW"?"fillW":"fillH"]=false;}
-  if(action.startsWith("align:")) align(node,action.slice(6));
-  enforceNodeBounds(node);
-  if (action === "toggle-visible") node.visible = !node.visible;
-  if (action === "toggle-locked") node.locked = !node.locked;
-  if (action === "to-root") { node.parentId = null; node.x = 40; node.y = 40; enforceNodeBounds(node); }
-  save(false);
-  renderAll();
-});
-
-function applyStep(button) {
-  const path = button.dataset.stepPath;
-  const delta = Number(button.dataset.stepDelta);
-  const min = Number(button.dataset.min);
-  const max = Number(button.dataset.max);
-  const current = Number(getPath(path)) || 0;
-  setPath(path, clamp(current + delta, min, max), false);
-  renderStage();
-  updateSelectionSummary();
-  renderProperties();
-}
-
-propertiesContent.addEventListener("pointerdown", event => {
-  const button = event.target.closest("[data-step-path]");
-  if (!button) return;
-  event.preventDefault();
-  pushHistory();
-  applyStep(button);
-  clearStepHold();
-  state.stepHold = {
-    timeout: setTimeout(() => {
-      state.stepHold.interval = setInterval(() => applyStep(button), 70);
-    }, 330)
-  };
-});
-
-function clearStepHold() {
-  if (!state.stepHold) return;
-  clearTimeout(state.stepHold.timeout);
-  clearInterval(state.stepHold.interval);
-  state.stepHold = null;
-  save(false);
-}
-
-window.addEventListener("pointerup", clearStepHold);
-window.addEventListener("pointercancel", clearStepHold);
-
-function handleImageFile(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  if (file.size > 3 * 1024 * 1024) {
-    toast("Use uma imagem com até 3 MB nesta etapa");
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    pushHistory();
-    setPath("props.src", reader.result);
-    renderProperties();
-    toast("Imagem adicionada");
-  };
-  reader.readAsDataURL(file);
-}
-
 function renderLayers() {
-  const build = (parentId, depth = 0) => childrenOf(parentId).map(node => `
-    <div class="layer depth-${Math.min(depth,3)}">
-      <button class="layer-main ${node.id===state.selectedId?"active":""}" data-layer-select="${node.id}">
-        <span class="mi">${({text:"title",button:"smart_button",icon:"star",image:"image",container:"crop_free",player:"live_tv"}[node.type])}</span>
+  const build = (parentId, depth = 0) => childrenOf(parentId).slice().reverse().map(node => {
+    const isPlayerRoot = !node.parentId && node.type === "player";
+    return `
+    <div class="layer depth-${Math.min(depth, 3)}" data-layer-id="${node.id}">
+      <button type="button" class="layer-main ${node.id === state.selectedId ? "active" : ""}" data-layer-select="${node.id}">
+        ${icon(TYPE_ICONS[node.type] || "star")}
         <span>${escapeHtml(node.name)}</span>
       </button>
-      <button class="mini" data-layer-visible="${node.id}" title="Visibilidade"><span class="mi">${node.visible?"visibility":"visibility_off"}</span></button>
-      <button class="mini" data-layer-lock="${node.id}" title="Bloqueio"><span class="mi">${node.locked?"lock":"lock_open"}</span></button>
+      <button type="button" class="mini" data-layer-down="${node.id}" title="Enviar para trás" aria-label="Enviar para trás" ${isPlayerRoot ? "disabled" : ""}>↓</button>
+      <button type="button" class="mini" data-layer-up="${node.id}" title="Trazer para frente" aria-label="Trazer para frente" ${isPlayerRoot ? "disabled" : ""}>↑</button>
+      <button type="button" class="mini" data-layer-visible="${node.id}" title="Visibilidade" aria-label="Visibilidade">${icon(node.visible ? "visibility" : "visibility_off")}</button>
+      <button type="button" class="mini" data-layer-lock="${node.id}" title="Bloqueio" aria-label="Bloqueio">${icon(node.locked ? "lock" : "lock_open")}</button>
     </div>
-    ${build(node.id, depth+1)}
-  `).join("");
+    ${build(node.id, depth + 1)}
+  `;
+  }).join("");
   layersList.innerHTML = build(null) || '<p class="hint">Nenhum elemento criado.</p>';
 }
-
-layersList.addEventListener("click", event => {
-  const select = event.target.closest("[data-layer-select]");
-  const visible = event.target.closest("[data-layer-visible]");
-  const lock = event.target.closest("[data-layer-lock]");
-  if (select) setSelected(select.dataset.layerSelect);
-  if (visible) {
-    const node = nodeById(visible.dataset.layerVisible); if (!node) return;
-    pushHistory(); node.visible = !node.visible; save(false); renderAll();
-  }
-  if (lock) {
-    const node = nodeById(lock.dataset.layerLock); if (!node) return;
-    pushHistory(); node.locked = !node.locked; save(false); renderAll();
-  }
-});
-
-function newProject() {
-  if (state.project.nodes.length && !confirm("Criar um projeto novo? O projeto atual continuará no histórico desta sessão.")) return;
+function moveLayer(id, delta) {
+  const node = nodeById(id);
+  if (!node) return;
+  const isRoot = !node.parentId;
+  if (isRoot && node.type === "player") return;
+  const siblings = childrenOf(node.parentId);
+  const player = isRoot ? siblings.find(n => n.type === "player") : null;
+  const movable = siblings.filter(n => n !== player);
+  const pos = movable.indexOf(node);
+  const next = pos + delta;
+  if (pos < 0 || next < 0 || next >= movable.length) return;
   pushHistory();
-  state.project = defaultProject();
-  state.selectedId = null;
-  save(false);
-  renderAll();
-  toast("Novo projeto criado");
+  movable.splice(pos, 1);
+  movable.splice(next, 0, node);
+  let index = 0;
+  if (player) player.index = index++;
+  for (const item of movable) item.index = index++;
+  state.project = normalizeProject(state.project);
+  applyMutation({ layers: true });
 }
-
-function exportProject() {
-  const payload = {
-    ...clone(state.project),
-    exportedAt: new Date().toISOString(),
-    rendererContract: {
-      coordinateSystem: "absolute-relative-to-parent",
-      referenceResolution: "1920x1080",
-      scaling: "uniform-fit",
-      androidTarget: "Views/XML or runtime renderer"
-    }
-  };
-  const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "layout-studio-v3.json";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast("JSON exportado");
+function fitStage() {
+  const rect = workspace.getBoundingClientRect();
+  const availableW = Math.max(120, rect.width);
+  const availableH = Math.max(80, rect.height);
+  state.fitScale = Math.min(availableW / LOGICAL_WIDTH, availableH / LOGICAL_HEIGHT);
+  const preview = document.body.classList.contains("preview");
+  state.scale = clamp(state.fitScale * (preview ? 1 : state.zoom), 0.02, 4);
+  stage.style.transform = `scale(${state.scale})`;
+  stageFrame.style.width = `${LOGICAL_WIDTH * state.scale}px`;
+  stageFrame.style.height = `${LOGICAL_HEIGHT * state.scale}px`;
+  $("#zoomValue").textContent = `${Math.round(state.zoom * 100)}%`;
+  renderOverlay();
 }
-
-async function importProject(file) {
-  try {
-    const text = await file.text();
-    const parsed = JSON.parse(text);
-    pushHistory();
-    state.project = normalizeProject(parsed);
-    state.selectedId = null;
-    save(false);
-    renderAll();
-    toast("Projeto importado");
-  } catch (error) {
-    console.error(error);
-    toast("JSON inválido");
-  }
-}
-
-async function enterPreview() {
-  document.body.classList.add("preview");
-  renderStage();
-  requestAnimationFrame(fitStage);
-  if (matchMedia("(orientation: landscape)").matches && document.documentElement.requestFullscreen) {
-    try { await document.documentElement.requestFullscreen({navigationUI:"hide"}); } catch {}
-  }
-}
-
-async function exitPreview() {
-  document.body.classList.remove("preview");
-  if (document.fullscreenElement) {
-    try { await document.exitFullscreen(); } catch {}
-  }
-  renderAll();
-  requestAnimationFrame(fitStage);
-}
-
 function renderAll() {
   renderStage();
   renderProperties();
@@ -1002,7 +284,644 @@ function renderAll() {
   updateHistoryButtons();
   fitStage();
 }
+function setPanelState(name) {
+  state.activePanel = name;
+  inspector.scrollTop = 0;
+  for (const panel of $$(".panel")) panel.hidden = panel.dataset.panel !== name;
+  for (const button of $$(".bottom-nav button")) button.classList.toggle("active", button.dataset.tab === name);
+}
+function setPanel(name) {
+  setPanelState(name);
+  if (name === "properties") renderProperties();
+  if (name === "layers") renderLayers();
+}
+function setSelected(id) {
+  state.selectedId = id ?? null;
+  state.liveEditPath = null;
+  setPanelState("properties");
+  renderStage();
+  updateSelectionSummary();
+  renderProperties();
+  renderLayers();
+}
 
+// ---------- mutações ----------
+function applyMutation({ props = false, layers = false, saveNow = true } = {}) {
+  settle();
+  if (saveNow) save(false);
+  renderStage();
+  updateSelectionSummary();
+  if (layers) renderLayers();
+  if (props && state.activePanel === "properties") renderProperties();
+}
+function getPath(path) {
+  if (path.startsWith("canvas.")) return state.project.canvas[path.slice(7)];
+  const node = selectedNode();
+  if (!node) return undefined;
+  return path.split(".").reduce((obj, key) => obj?.[key], node);
+}
+function clampTo(value, min, max, digits = 2) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const p = 10 ** digits;
+  return Math.round(clamp(n, min, max) * p) / p;
+}
+function colorFromInput(input, path) {
+  const current = normalizeColor(getPath(path), "#000000ff");
+  return normalizeColor(`${input.value}${current.slice(7)}`, current);
+}
+function setPathValue(path, rawValue, { props = false, layers = false, saveNow = true } = {}) {
+  if (path.startsWith("canvas.")) {
+    const key = path.slice(7);
+    if (key === "background") state.project.canvas.background = normalizeColor(rawValue, state.project.canvas.background);
+    else if (key === "gridSize") {
+      const n = clampTo(rawValue, 5, 200, 0);
+      if (n == null) return;
+      state.project.canvas.gridSize = n;
+    } else return;
+    if (saveNow) save(false);
+    renderStage();
+    updateSelectionSummary();
+    if (props && state.activePanel === "properties") renderProperties();
+    return;
+  }
+  const node = selectedNode();
+  if (!node) return;
+  const st = node.style;
+  let ok = true;
+  switch (path) {
+    case "name": node.name = String(rawValue ?? ""); break;
+    case "props.text": node.props.text = String(rawValue ?? ""); break;
+    case "props.src": node.props.src = String(rawValue ?? ""); break;
+    case "props.icon": if (ICON_PATHS[rawValue]) node.props.icon = rawValue; else ok = false; break;
+    case "props.fit": if (["cover", "contain", "fill"].includes(rawValue)) node.props.fit = rawValue; else ok = false; break;
+    case "style.background": st.background = normalizeColor(rawValue, st.background); break;
+    case "style.color": st.color = normalizeColor(rawValue, st.color); break;
+    case "style.border.color": st.border.color = normalizeColor(rawValue, st.border.color); break;
+    case "style.border.style": if (["solid", "dashed", "dotted"].includes(rawValue)) st.border.style = rawValue; else ok = false; break;
+    case "style.font.family": st.font.family = normalizeFamily(rawValue); break;
+    case "style.font.weight": if (["400", "500", "600", "700"].includes(String(rawValue))) st.font.weight = String(rawValue); else ok = false; break;
+    case "style.font.style": if (["normal", "italic"].includes(rawValue)) st.font.style = rawValue; else ok = false; break;
+    case "style.text.align": if (["left", "center", "right"].includes(rawValue)) st.text.align = rawValue; else ok = false; break;
+    case "style.text.vertical": if (["top", "center", "bottom"].includes(rawValue)) st.text.vertical = rawValue; else ok = false; break;
+    case "style.text.wrap": if (["auto", "none", "manual"].includes(rawValue)) st.text.wrap = rawValue; else ok = false; break;
+    case "style.text.overflow": if (["clip", "ellipsis", "shrink", "scroll"].includes(rawValue)) st.text.overflow = rawValue; else ok = false; break;
+    case "style.text.transform": if (["none", "uppercase", "lowercase", "capitalize"].includes(rawValue)) st.text.transform = rawValue; else ok = false; break;
+    case "style.text.decoration": if (["none", "underline", "line-through"].includes(rawValue)) st.text.decoration = rawValue; else ok = false; break;
+    case "style.opacity": { const n = clampTo(rawValue, 0, 100, 2); if (n == null) ok = false; else st.opacity = n; break; }
+    case "style.radius": { const n = clampTo(rawValue, 0, 999, 2); if (n == null) ok = false; else st.radius = n; break; }
+    case "style.border.width": { const n = clampTo(rawValue, 0, 100, 2); if (n == null) ok = false; else st.border.width = n; break; }
+    case "style.padding": { const n = clampTo(rawValue, 0, 500, 2); if (n == null) ok = false; else st.padding = n; break; }
+    case "style.margin": { const n = clampTo(rawValue, 0, 500, 2); if (n == null) ok = false; else st.margin = n; break; }
+    case "style.font.size": { const n = clampTo(rawValue, 8, 480, 2); if (n == null) ok = false; else st.font.size = n; break; }
+    case "style.text.leading": { const n = clampTo(rawValue, 0.5, 4, 3); if (n == null) ok = false; else st.text.leading = n; break; }
+    case "style.text.tracking": { const n = clampTo(rawValue, -20, 100, 2); if (n == null) ok = false; else st.text.tracking = n; break; }
+    case "width.value":
+    case "height.value": {
+      const axis = path.startsWith("width") ? "width" : "height";
+      const size = node[axis];
+      if (size.mode !== "fixed") { ok = false; break; }
+      const res = resolvedOf(node.id);
+      if (!res) { ok = false; break; }
+      const margin = Math.max(0, Number(st.margin) || 0);
+      const available = (axis === "width" ? res.parentContent.w : res.parentContent.h) - 2 * margin;
+      const bounds = fixedBounds(size, available);
+      const n = clampTo(rawValue, bounds.min, bounds.max, 2);
+      if (n == null) ok = false; else size.value = n;
+      break;
+    }
+    case "width.min": case "width.max": case "height.min": case "height.max": {
+      const [axis, bound] = path.split(".");
+      const size = node[axis];
+      if (rawValue == null || rawValue === "") { size[bound] = null; break; }
+      const n = Number(rawValue);
+      if (!Number.isFinite(n) || n <= 0) { size[bound] = null; break; }
+      let value = Math.round(clamp(n, 0.01, 100000) * 100) / 100;
+      if (bound === "min") {
+        if (size.max != null) value = Math.min(value, size.max);
+        size.min = value;
+      } else {
+        if (size.min != null) value = Math.max(value, size.min);
+        size.max = value;
+      }
+      break;
+    }
+    case "position.x": case "position.y": {
+      const key = path.endsWith("x") ? "x" : "y";
+      const n = Number(rawValue);
+      if (!Number.isFinite(n)) { ok = false; break; }
+      if (!node.position || typeof node.position !== "object") node.position = { x: 0, y: 0 };
+      node.position[key] = Math.round(n * 100) / 100;
+      break;
+    }
+    default: return;
+  }
+  if (!ok) return;
+  applyMutation({ props, layers, saveNow });
+}
+function setSizeMode(axis, mode) {
+  if (!["fixed", "wrap", "match"].includes(mode)) return;
+  const node = selectedNode();
+  if (!node) return;
+  const res = resolvedOf(node.id);
+  const size = node[axis];
+  if (!res || size.mode === mode) return;
+  pushHistory();
+  if (mode === "fixed") {
+    const dim = axis === "width" ? res.w : res.h;
+    node[axis] = { mode: "fixed", value: Math.round(Math.max(1, dim) * 100) / 100, min: size.min ?? null, max: size.max ?? null };
+  } else {
+    node[axis] = { mode, min: size.min ?? null, max: size.max ?? null };
+  }
+  applyMutation({ props: true });
+}
+function setAnchor(anchor) {
+  if (!ANCHORS[anchor]) return;
+  const node = selectedNode();
+  if (!node || node.anchor === anchor) return;
+  const res = resolvedOf(node.id);
+  if (!res) return;
+  pushHistory();
+  const [ax, ay] = ANCHORS[anchor];
+  node.anchor = anchor;
+  node.position = {
+    x: Math.round((res.relX + ax * res.w) * 100) / 100,
+    y: Math.round((res.relY + ay * res.h) * 100) / 100
+  };
+  applyMutation({ props: true });
+}
+function alignSelected(action) {
+  const node = selectedNode();
+  if (!node) return;
+  const res = resolvedOf(node.id);
+  if (!res) return;
+  const horizontal = ["Esquerda", "Centro X", "Direita"].includes(action);
+  if (!horizontal && !["Topo", "Centro Y", "Base"].includes(action)) return;
+  pushHistory();
+  const sibling = state.reference ? resolvedOf(state.reference) : null;
+  if (horizontal) {
+    const h = action === "Esquerda" ? 0 : action === "Centro X" ? 0.5 : 1;
+    let target;
+    if (sibling) target = sibling.relX + h * sibling.w;
+    else target = h * res.parentContent.w;
+    const nextAnchor = anchorFrom(h, res.ay);
+    const limits = anchorLimits({ ...res, ax: h, ay: res.ay, node });
+    node.anchor = nextAnchor;
+    node.position = {
+      x: Math.round(clamp(target, limits.minX, limits.maxX) * 100) / 100,
+      y: Math.round(res.anchorRelY * 100) / 100
+    };
+  } else {
+    const v = action === "Topo" ? 0 : action === "Centro Y" ? 0.5 : 1;
+    let target;
+    if (sibling) target = sibling.relY + v * sibling.h;
+    else target = v * res.parentContent.h;
+    const nextAnchor = anchorFrom(res.ax, v);
+    const limits = anchorLimits({ ...res, ax: res.ax, ay: v, node });
+    node.anchor = nextAnchor;
+    node.position = {
+      x: Math.round(res.anchorRelX * 100) / 100,
+      y: Math.round(clamp(target, limits.minY, limits.maxY) * 100) / 100
+    };
+  }
+  applyMutation({ props: true });
+}
+function reparentSelected(parentId) {
+  const node = selectedNode();
+  if (!node || node.type === "player") return;
+  pushHistory();
+  node.parentId = parentId || null;
+  node.anchor = "tl";
+  node.position = { x: 24, y: 24 };
+  state.reference = "";
+  state.project = normalizeProject(state.project);
+  applyMutation({ props: true, layers: true });
+}
+function addNode(type) {
+  const selected = selectedNode();
+  const parentId = type !== "player" && selected?.type === "container" ? selected.id : null;
+  pushHistory();
+  const node = makeNode(type, parentId);
+  node.index = childrenOf(parentId).length;
+  if (parentId) { node.anchor = "tl"; node.position = { x: 24, y: 24 }; }
+  state.project.nodes.push(node);
+  state.project = normalizeProject(state.project);
+  state.selectedId = node.id;
+  state.lastSelectedId = null;
+  state.reference = "";
+  state.section = "Medidas";
+  setPanelState("properties");
+  applyMutation({ props: true, layers: true });
+  toast(parentId ? "Elemento criado dentro do container" : "Elemento adicionado");
+}
+function deleteSelected() {
+  const node = selectedNode();
+  if (!node) return;
+  pushHistory();
+  const ids = new Set([node.id, ...descendantIds(node.id)]);
+  state.project.nodes = state.project.nodes.filter(item => !ids.has(item.id));
+  state.project = normalizeProject(state.project);
+  state.selectedId = null;
+  state.lastSelectedId = null;
+  state.reference = "";
+  setPanelState("properties");
+  applyMutation({ props: true, layers: true });
+  toast("Elemento excluído");
+}
+function duplicateSelected() {
+  const source = selectedNode();
+  if (!source) return;
+  pushHistory();
+  const sourceIds = [source.id, ...descendantIds(source.id)];
+  const map = new Map(sourceIds.map(old => [old, makeNode("text").id]));
+  const siblings = childrenOf(source.parentId);
+  const nextIndex = Math.max(-1, ...siblings.map(n => n.index)) + 1;
+  const copies = state.project.nodes.filter(n => sourceIds.includes(n.id)).map(n => {
+    const copy = JSON.parse(JSON.stringify(n));
+    copy.id = map.get(n.id);
+    copy.parentId = n.id === source.id ? n.parentId : map.get(n.parentId);
+    if (n.id === source.id) {
+      copy.name = `${n.name} cópia`;
+      copy.index = nextIndex;
+      if (n.type !== "player") {
+        copy.position = { x: (Number(n.position?.x) || 0) + 30, y: (Number(n.position?.y) || 0) + 30 };
+      }
+    }
+    return copy;
+  });
+  state.project.nodes.push(...copies);
+  state.project = normalizeProject(state.project);
+  state.selectedId = map.get(source.id);
+  state.lastSelectedId = null;
+  state.reference = "";
+  state.section = "Medidas";
+  setPanelState("properties");
+  applyMutation({ props: true, layers: true });
+  toast("Elemento duplicado");
+}
+
+// ---------- interação no palco ----------
+function snapValue(value) {
+  if (!state.snap) return Math.round(value * 100) / 100;
+  const size = Number(state.project.canvas.gridSize) || 20;
+  return Math.round(value / size) * size;
+}
+function beginPointer(event, data) {
+  state.pointer = data;
+  try { stage.setPointerCapture?.(event.pointerId); } catch { /* captura opcional */ }
+}
+function onNodePointerDown(event) {
+  if (document.body.classList.contains("preview")) return;
+  if (event.button != null && event.button !== 0) return;
+  const node = nodeById(event.currentTarget.dataset.id);
+  if (!node || node.locked) return;
+  event.stopPropagation();
+  if (state.selectedId !== node.id) setSelected(node.id);
+  const res = resolvedOf(node.id);
+  if (!res) return;
+  beginPointer(event, {
+    kind: "drag", id: node.id, pointerId: event.pointerId,
+    startClientX: event.clientX, startClientY: event.clientY,
+    startAnchorX: res.anchorRelX, startAnchorY: res.anchorRelY,
+    limits: anchorLimits(res), snapshotTaken: false
+  });
+}
+function onResizePointerDown(event) {
+  if (document.body.classList.contains("preview")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const node = nodeById(event.currentTarget.dataset.resize);
+  if (!node || node.locked) return;
+  const res = resolvedOf(node.id);
+  if (!res) return;
+  const margin = Math.max(0, Number(node.style?.margin) || 0);
+  beginPointer(event, {
+    kind: "resize", id: node.id, pointerId: event.pointerId,
+    startClientX: event.clientX, startClientY: event.clientY,
+    startW: res.w, startH: res.h, startRelX: res.relX, startRelY: res.relY,
+    ax: res.ax, ay: res.ay,
+    limitW: Math.max(0, res.parentContent.w - 2 * margin),
+    limitH: Math.max(0, res.parentContent.h - 2 * margin),
+    snapshotTaken: false
+  });
+}
+window.addEventListener("pointermove", event => {
+  const p = state.pointer;
+  if (!p || p.pointerId !== event.pointerId) return;
+  const dx = (event.clientX - p.startClientX) / state.scale;
+  const dy = (event.clientY - p.startClientY) / state.scale;
+  if (!p.snapshotTaken) {
+    if (Math.hypot(dx, dy) < 2.5) return;
+    pushHistory();
+    p.snapshotTaken = true;
+  }
+  const node = nodeById(p.id);
+  if (!node) return;
+  if (p.kind === "drag") {
+    const nx = p.startAnchorX + dx;
+    const ny = p.startAnchorY + dy;
+    node.position = node.position || { x: 0, y: 0 };
+    node.position.x = Math.round(clamp(state.snap ? snapValue(nx) : nx, p.limits.minX, p.limits.maxX) * 100) / 100;
+    node.position.y = Math.round(clamp(state.snap ? snapValue(ny) : ny, p.limits.minY, p.limits.maxY) * 100) / 100;
+  } else {
+    node.position = node.position || { x: 0, y: 0 };
+    if (Math.abs(dx) >= 2.5) {
+      if (node.width.mode !== "fixed") {
+        node.width = { mode: "fixed", value: Math.round(p.startW * 100) / 100, min: node.width.min ?? null, max: node.width.max ?? null };
+      }
+      const bounds = fixedBounds(node.width, p.limitW);
+      const target = p.startW + dx;
+      const value = clamp(state.snap ? snapValue(target) : target, bounds.min, bounds.max);
+      node.width.value = Math.round(value * 100) / 100;
+      node.position.x = Math.round((p.startRelX + p.ax * node.width.value) * 100) / 100;
+    }
+    if (Math.abs(dy) >= 2.5) {
+      if (node.height.mode !== "fixed") {
+        node.height = { mode: "fixed", value: Math.round(p.startH * 100) / 100, min: node.height.min ?? null, max: node.height.max ?? null };
+      }
+      const bounds = fixedBounds(node.height, p.limitH);
+      const target = p.startH + dy;
+      const value = clamp(state.snap ? snapValue(target) : target, bounds.min, bounds.max);
+      node.height.value = Math.round(value * 100) / 100;
+      node.position.y = Math.round((p.startRelY + p.ay * node.height.value) * 100) / 100;
+    }
+  }
+  settle();
+  renderStage();
+  updateSelectionSummary();
+});
+for (const end of ["pointerup", "pointercancel"]) {
+  window.addEventListener(end, event => {
+    const p = state.pointer;
+    if (!p || p.pointerId !== event.pointerId) return;
+    const moved = p.snapshotTaken;
+    state.pointer = null;
+    try { stage.releasePointerCapture?.(event.pointerId); } catch { /* ignora */ }
+    if (!moved) return;
+    settle();
+    save(false);
+    renderStage();
+    updateSelectionSummary();
+    if (state.activePanel === "properties") renderProperties();
+    renderLayers();
+  });
+}
+stage.addEventListener("pointerdown", event => {
+  if (event.target === stage && !document.body.classList.contains("preview")) setSelected(null);
+});
+
+// ---------- passos (segurar para repetir) ----------
+function applyStep(button) {
+  const path = button.dataset.stepPath;
+  const node = selectedNode();
+  if (!node && !path.startsWith("canvas.")) return;
+  const current = Number(getPath(path));
+  const base = Number.isFinite(current) ? current : 0;
+  const delta = Number(button.dataset.stepDelta);
+  const min = Number(button.dataset.min);
+  const max = Number(button.dataset.max);
+  if (![delta, min, max].every(Number.isFinite)) return;
+  const next = Math.round(clamp(base + delta, min, max) * 1000) / 1000;
+  setPathValue(path, next, { saveNow: false });
+  const input = propertiesContent.querySelector(`input[data-path="${path}"]`);
+  if (input) input.value = fmt(getPath(path));
+}
+function clearStepHold() {
+  if (!state.stepHold) return;
+  clearTimeout(state.stepHold.timeout);
+  clearInterval(state.stepHold.interval);
+  state.stepHold = null;
+  settle();
+  save(false);
+  renderStage();
+  updateSelectionSummary();
+  if (state.activePanel === "properties") renderProperties();
+}
+
+// ---------- eventos do inspetor ----------
+propertiesContent.addEventListener("focusin", event => {
+  if (!event.target.matches("[data-path]")) return;
+  state.liveEditPath = null;
+  pushHistory();
+});
+propertiesContent.addEventListener("input", event => {
+  const target = event.target;
+  if (!target.matches("textarea[data-path], input[data-path]")) return;
+  if (target.type === "number" || target.tagName === "SELECT") return;
+  const path = target.dataset.path;
+  if (state.liveEditPath !== path) {
+    pushHistory();
+    state.liveEditPath = path;
+  }
+  const value = target.type === "color" ? colorFromInput(target, path) : target.value;
+  setPathValue(path, value, { props: false, layers: false });
+});
+propertiesContent.addEventListener("change", event => {
+  const target = event.target;
+  if (target.id === "imageFile") { handleImageFile(event); return; }
+  if (target.id === "reference") { state.reference = target.value; return; }
+  if (!target.matches("[data-path]")) return;
+  const path = target.dataset.path;
+  if (state.liveEditPath !== path) pushHistory();
+  state.liveEditPath = null;
+  if (path === "parentId") { reparentSelected(target.value || null); return; }
+  if (path === "width.mode" || path === "height.mode") {
+    setSizeMode(path.startsWith("width") ? "width" : "height", target.value);
+    return;
+  }
+  let value;
+  if (target.type === "color") value = colorFromInput(target, path);
+  else if (target.type === "number") {
+    const isBound = path.endsWith(".min") || path.endsWith(".max");
+    if (target.value.trim() === "") {
+      if (isBound) value = null;
+      else { if (state.activePanel === "properties") renderProperties(); return; }
+    } else {
+      const n = Number(target.value);
+      if (!Number.isFinite(n)) { if (state.activePanel === "properties") renderProperties(); return; }
+      value = n;
+    }
+  } else value = target.value;
+  setPathValue(path, value, { props: true, layers: path === "name" || path === "props.icon" });
+});
+propertiesContent.addEventListener("click", event => {
+  const tab = event.target.closest("#tabs button[data-section]");
+  if (tab) { state.section = tab.dataset.section; renderProperties(); return; }
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const action = button.dataset.action;
+  const node = selectedNode();
+  if (!node) return;
+  if (action.startsWith("anchor:")) { setAnchor(action.slice(7)); return; }
+  if (action.startsWith("align:")) { alignSelected(action.slice(6)); return; }
+  pushHistory();
+  if (action === "clear") { setPathValue("style.background", "#00000000", { props: true }); return; }
+  if (action === "toggle-visible") { node.visible = !node.visible; applyMutation({ props: true, layers: true }); return; }
+  if (action === "toggle-locked") { node.locked = !node.locked; applyMutation({ props: true, layers: true }); return; }
+  if (action === "to-root") {
+    if (!node.parentId) return;
+    node.parentId = null;
+    node.anchor = "tl";
+    node.position = { x: 40, y: 40 };
+    state.reference = "";
+    state.project = normalizeProject(state.project);
+    applyMutation({ props: true, layers: true });
+  }
+});
+propertiesContent.addEventListener("pointerdown", event => {
+  const button = event.target.closest("[data-step-path]");
+  if (!button) return;
+  event.preventDefault();
+  if (!selectedNode() && !button.dataset.stepPath.startsWith("canvas.")) return;
+  pushHistory();
+  if (state.stepHold) { clearTimeout(state.stepHold.timeout); clearInterval(state.stepHold.interval); state.stepHold = null; }
+  applyStep(button);
+  state.stepHold = {
+    timeout: setTimeout(() => {
+      if (!state.stepHold) return;
+      state.stepHold.interval = setInterval(() => applyStep(button), 70);
+    }, 330),
+    interval: null
+  };
+});
+window.addEventListener("pointerup", clearStepHold);
+window.addEventListener("pointercancel", clearStepHold);
+
+// ---------- imagens, camadas e projeto ----------
+function handleImageFile(event) {
+  const input = event.target;
+  const file = input.files?.[0];
+  if (!file) return;
+  input.value = "";
+  if (file.size > 3 * 1024 * 1024) { toast("Use uma imagem com até 3 MB nesta etapa"); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const node = selectedNode();
+    if (!node) return;
+    pushHistory();
+    setPathValue("props.src", reader.result, { props: true });
+    const target = nodeById(node.id);
+    if (target) {
+      const probe = new Image();
+      probe.onload = () => {
+        const current = nodeById(target.id);
+        const iw = Number(probe.naturalWidth) || 0;
+        const ih = Number(probe.naturalHeight) || 0;
+        if (!current || iw <= 0 || ih <= 0) return;
+        current.props.intrinsic = { w: iw, h: ih };
+        settle();
+        save(false);
+        renderStage();
+        updateSelectionSummary();
+        if (state.activePanel === "properties") renderProperties();
+      };
+      probe.src = String(reader.result);
+    }
+    toast("Imagem adicionada (prévia local)");
+  };
+  reader.readAsDataURL(file);
+}
+layersList.addEventListener("click", event => {
+  const select = event.target.closest("[data-layer-select]");
+  const visible = event.target.closest("[data-layer-visible]");
+  const lock = event.target.closest("[data-layer-lock]");
+  const up = event.target.closest("[data-layer-up]");
+  const down = event.target.closest("[data-layer-down]");
+  if (select) { setSelected(select.dataset.layerSelect); return; }
+  if (up) { moveLayer(up.dataset.layerUp, 1); return; }
+  if (down) { moveLayer(down.dataset.layerDown, -1); return; }
+  if (visible) {
+    const node = nodeById(visible.dataset.layerVisible);
+    if (!node) return;
+    pushHistory();
+    node.visible = !node.visible;
+    applyMutation({ layers: true });
+  }
+  if (lock) {
+    const node = nodeById(lock.dataset.layerLock);
+    if (!node) return;
+    pushHistory();
+    node.locked = !node.locked;
+    applyMutation({ layers: true });
+  }
+});
+function newProject() {
+  if (state.project.nodes.length && !confirm("Criar um projeto novo? O projeto atual continuará no histórico desta sessão.")) return;
+  pushHistory();
+  state.project = defaultProject();
+  state.project.revision = state.revision;
+  state.selectedId = null;
+  state.lastSelectedId = null;
+  state.reference = "";
+  state.section = "Medidas";
+  setPanelState("insert");
+  settle();
+  save(false);
+  renderAll();
+  toast("Novo projeto criado");
+}
+function exportProject() {
+  const payload = { ...JSON.parse(JSON.stringify(state.project)), exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "layout-studio-v3.1.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("JSON exportado");
+}
+async function importProject(file) {
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const migrated = isLegacySchema(parsed);
+    const normalized = normalizeProject(parsed);
+    if (migrated) {
+      try { localStorage.setItem(BACKUP_KEY, text); } catch { /* backup opcional */ }
+    }
+    pushHistory();
+    state.project = normalized;
+    state.revision = Math.max(state.revision || 0, Number(normalized.revision) || 0);
+    state.selectedId = null;
+    state.lastSelectedId = null;
+    state.reference = "";
+    state.section = "Medidas";
+    settle();
+    save(false);
+    renderAll();
+    toast(migrated ? "Projeto v3 migrado para v3.1 (backup guardado)" : "Projeto importado");
+  } catch (error) {
+    console.error(error);
+    toast(`Importação falhou: ${error?.message || "JSON inválido"}`);
+  }
+}
+async function enterPreview() {
+  document.body.classList.add("preview");
+  renderStage();
+  requestAnimationFrame(fitStage);
+  if (matchMedia("(orientation: landscape)").matches && document.documentElement.requestFullscreen) {
+    try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch { /* fullscreen opcional */ }
+  }
+}
+async function exitPreview() {
+  document.body.classList.remove("preview");
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch { /* ignora */ }
+  }
+  renderAll();
+  requestAnimationFrame(fitStage);
+}
+
+// ---------- controles gerais ----------
+$("#tools").addEventListener("click", () => {
+  drawer.hidden = !drawer.hidden;
+  inspector.scrollTop = 0;
+});
+$("#screen").addEventListener("click", () => {
+  drawer.hidden = true;
+  setSelected(null);
+});
 $("#undoBtn").addEventListener("click", undo);
 $("#redoBtn").addEventListener("click", redo);
 $("#previewBtn").addEventListener("click", enterPreview);
@@ -1010,10 +929,18 @@ $("#previewExit button").addEventListener("click", exitPreview);
 $("#duplicateBtn").addEventListener("click", duplicateSelected);
 $("#deleteBtn").addEventListener("click", deleteSelected);
 $("#fitBtn").addEventListener("click", () => { state.zoom = 1; fitStage(); });
-$("#gridBtn").addEventListener("click", event => { state.grid = !state.grid; event.currentTarget.classList.toggle("active",state.grid); renderStage(); });
-$("#snapBtn").addEventListener("click", event => { state.snap = !state.snap; event.currentTarget.classList.toggle("active",state.snap); toast(state.snap?"Magnetismo ativado":"Magnetismo desativado"); });
-$("#zoomOutBtn").addEventListener("click", () => setZoom(state.zoom - .1));
-$("#zoomInBtn").addEventListener("click", () => setZoom(state.zoom + .1));
+$("#gridBtn").addEventListener("click", event => {
+  state.grid = !state.grid;
+  event.currentTarget.classList.toggle("active", state.grid);
+  renderOverlay();
+});
+$("#snapBtn").addEventListener("click", event => {
+  state.snap = !state.snap;
+  event.currentTarget.classList.toggle("active", state.snap);
+  toast(state.snap ? "Magnetismo ativado" : "Magnetismo desativado");
+});
+$("#zoomOutBtn").addEventListener("click", () => { state.zoom = clamp(Math.round((state.zoom - 0.1) * 100) / 100, 0.5, 2.5); fitStage(); });
+$("#zoomInBtn").addEventListener("click", () => { state.zoom = clamp(Math.round((state.zoom + 0.1) * 100) / 100, 0.5, 2.5); fitStage(); });
 $("#newProjectBtn").addEventListener("click", newProject);
 $("#saveBtn").addEventListener("click", () => save(true));
 $("#exportBtn").addEventListener("click", exportProject);
@@ -1023,30 +950,69 @@ $("#importFile").addEventListener("change", event => {
   if (file) importProject(file);
   event.target.value = "";
 });
+for (const button of $$("[data-add]")) button.addEventListener("click", () => addNode(button.dataset.add));
+for (const button of $$(".bottom-nav button")) button.addEventListener("click", () => setPanel(button.dataset.tab));
 
-$$("[data-add]").forEach(button => button.addEventListener("click", () => addNode(button.dataset.add)));
-$$(".bottom-nav button").forEach(button => button.addEventListener("click", () => setPanel(button.dataset.tab)));
-
-window.addEventListener("resize", () => requestAnimationFrame(fitStage));
-window.visualViewport?.addEventListener("resize", () => requestAnimationFrame(fitStage));
+let resizeQueued = false;
+function queueFit() {
+  if (resizeQueued) return;
+  resizeQueued = true;
+  requestAnimationFrame(() => { resizeQueued = false; fitStage(); });
+}
+window.addEventListener("resize", queueFit);
+window.visualViewport?.addEventListener("resize", queueFit);
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && document.body.classList.contains("preview")) requestAnimationFrame(fitStage);
+  if (!document.fullscreenElement && document.body.classList.contains("preview")) exitPreview();
+  else queueFit();
 });
 
-load();
-renderAll();
-
-if (!state.project.nodes.length) {
+// ---------- projeto de exemplo e inicialização ----------
+function createExample() {
   const player = makeNode("player");
+  player.index = 0;
   const container = makeNode("container");
   container.name = "Faixa de informações";
-  container.x = 80; container.y = 760; container.w = 1760; container.h = 250; container.z = 10;
+  container.anchor = "tl";
+  container.position = { x: 80, y: 760 };
+  container.width = { mode: "fixed", value: 1760, min: null, max: null };
+  container.height = { mode: "fixed", value: 250, min: null, max: null };
+  container.index = 1;
   const title = makeNode("text", container.id);
-  title.name = "Nome do canal"; title.x = 40; title.y = 35; title.w = 650; title.h = 75; title.props.text = "Nome do canal"; title.z = 11;
+  title.name = "Nome do canal";
+  title.anchor = "tl";
+  title.position = { x: 40, y: 35 };
+  title.index = 0;
+  title.props.text = "Nome do canal";
+  title.style.font.size = 42;
+  title.style.color = "#ffffffff";
   const program = makeNode("text", container.id);
-  program.name = "Programa atual"; program.x = 40; program.y = 125; program.w = 1050; program.h = 70; program.props.text = "Programa atual · A seguir"; program.style.fontSize = 32; program.style.color = "#d4d7de"; program.z = 12;
+  program.name = "Programa atual";
+  program.anchor = "tl";
+  program.position = { x: 40, y: 125 };
+  program.index = 1;
+  program.props.text = "Programa atual · A seguir";
+  program.style.font.size = 32;
+  program.style.color = "#d4d7deff";
   state.project.nodes.push(player, container, title, program);
-  save(false);
-  renderAll();
+  state.project = normalizeProject(state.project);
 }
 
+async function boot() {
+  hydrateIcons();
+  const info = load();
+  if (!info.hadStored) createExample();
+  try { await ensureFonts(); } catch { /* usa fonte de fallback */ }
+  settle();
+  if (info.migrated) {
+    save(false);
+    toast("Projeto v3 migrado para v3.1 (backup guardado)");
+  } else if (!info.hadStored) {
+    save(false);
+    if (info.invalidPreserved) toast("Projeto local inválido preservado em backup; exemplo recriado");
+  }
+  renderAll();
+  state.loaded = true;
+  document.documentElement.dataset.ready = "1";
+}
+
+boot();

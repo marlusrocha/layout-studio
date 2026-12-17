@@ -24,7 +24,13 @@ jobs:
           node-version: 22
 
       - name: JavaScript syntax
-        run: node --check assets/app.js
+        run: |
+          for file in assets/app.js assets/js/*.js tests/*.mjs; do
+            node --check "$file"
+          done
+
+      - name: Layout unit tests
+        run: node tests/layout.test.mjs
 
       - name: Smoke tests
         run: node tests/smoke.mjs
@@ -43,4 +49,11 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8080/assets/styles.css >/dev/null
           curl --fail --silent http://127.0.0.1:8080/assets/app.js >/dev/null
-          grep -q "Layout Studio 3" /tmp/index.html
+          for module in model layout measure icons format stage-view props-view; do
+            curl --fail --silent "http://127.0.0.1:8080/assets/js/$module.js" >/dev/null
+          done
+          for font in roboto roboto-condensed montserrat inter; do
+            curl --fail --silent "http://127.0.0.1:8080/assets/fonts/$font.woff2" >/dev/null
+          done
+          grep -q "<title>Layout Studio 3.1</title>" /tmp/index.html
+          ! grep -q 'id="rulers"' /tmp/index.html

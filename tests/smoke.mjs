@@ -1,30 +1,58 @@
 import fs from "node:fs";
+import path from "node:path";
 
-const html = fs.readFileSync("index.html","utf8");
-const css = fs.readFileSync("assets/styles.css","utf8");
-const js = fs.readFileSync("assets/app.js","utf8");
+const html = fs.readFileSync("index.html", "utf8");
+const css = fs.readFileSync("assets/styles.css", "utf8");
+const app = fs.readFileSync("assets/app.js", "utf8");
+const model = fs.readFileSync("assets/js/model.js", "utf8");
+const layout = fs.readFileSync("assets/js/layout.js", "utf8");
+const measure = fs.readFileSync("assets/js/measure.js", "utf8");
+const icons = fs.readFileSync("assets/js/icons.js", "utf8");
+const stageView = fs.readFileSync("assets/js/stage-view.js", "utf8");
+const propsView = fs.readFileSync("assets/js/props-view.js", "utf8");
+const fonts = ["roboto", "roboto-condensed", "montserrat", "inter"];
+const fontFiles = fonts.map(name => `assets/fonts/${name}.woff2`);
 
 const checks = [
-  ["título v3", html.includes("Layout Studio 3")],
-  ["canvas", html.includes('id="stage"')],
+  ["título v3.1", html.includes("<title>Layout Studio 3.1</title>")],
+  ["palco e overlays", html.includes('id="stage"') && html.includes('id="stageFrame"') && html.includes('id="selectionOverlay"')],
+  ["guias em SVG", html.includes('<svg id="guides"')],
+  ["régua fixa removida", !html.includes('id="rulers"') && !html.includes("Réguas") && !css.includes(".rulers") && !app.includes("drawGuides")],
   ["painel propriedades", html.includes('data-panel="properties"')],
-  ["resolução lógica", js.includes("LOGICAL_WIDTH = 1920") && js.includes("LOGICAL_HEIGHT = 1080")],
-  ["schema v3", js.includes('layout-studio/v3')],
-  ["hierarquia", js.includes("parentId") && js.includes("childrenOf")],
-  ["undo/redo", js.includes("function undo()") && js.includes("function redo()")],
-  ["exportação JSON", js.includes("function exportProject()")],
-  ["sem service worker", !html.includes("serviceWorker") && !js.includes("serviceWorker.register")],
-  ["layout responsivo", css.includes("@media") && css.includes(".workspace")]
+  ["sem fontes externas", !html.includes("fonts.googleapis") && !html.includes("fonts.gstatic") && !css.includes("fonts.googleapis") && !css.includes("https://")],
+  ["fontes locais empacotadas", fonts.every(f => css.includes(`fonts/${f}.woff2`)) && fontFiles.every(f => fs.existsSync(f) && fs.statSync(f).size > 1000)],
+  ["@font-face variável", (css.match(/@font-face/g) || []).length >= fonts.length && css.includes("font-weight:100 900")],
+  ["ícones SVG locais", icons.includes("export const ICON_PATHS") && icons.includes("export function icon") && !css.includes("Material Symbols")],
+  ["schema v3.1 no modelo", model.includes('export const SCHEMA = "layout-studio/v3.1"') && model.includes("export const VERSION = 4")],
+  ["legado v3 reconhecido na migração", model.includes('LEGACY_SCHEMA = "layout-studio/v3"') && model.includes("export function isLegacySchema")],
+  ["backup e revisão", model.includes("BACKUP_KEY") && app.includes("STORAGE_KEY") && app.includes("BACKUP_KEY") && app.includes("revision")],
+  ["resolução lógica 1920×1080", model.includes("LOGICAL_WIDTH = 1920") && model.includes("LOGICAL_HEIGHT = 1080")],
+  ["motor de layout puro", ["resolveLayout", "settleProject", "anchorLimits", "fixedBounds", "insetOf"].every(name => layout.includes(`export function ${name}`))],
+  ["modos de tamanho", layout.includes('"match"') && layout.includes('"wrap"') && layout.includes('"fixed"') && model.includes('"wrap"') && model.includes('"match"')],
+  ["âncoras de 9 pontos", model.includes("export const ANCHORS") && ["tl", "tc", "tr", "ml", "c", "mr", "bl", "bc", "br"].every(k => model.includes(`${k}:`))],
+  ["inspetor de âncora 3×3", propsView.includes("anchor-grid") && propsView.includes("anchorLimits") && propsView.includes("position.x") && propsView.includes("position.y")],
+  ["medição de texto no DOM", measure.includes("createDomMeasurer") && measure.includes("ensureFonts")],
+  ["guias fora da escala", stageView.includes("renderOverlayView") && stageView.includes("guide-cota") && stageView.includes("selection-box")],
+  ["régua de guias sem canvas antigo", stageView.includes("guides.replaceChildren") && !html.includes('<canvas id="guides"')],
+  ["player na raiz e index", model.includes('type === "player"') && model.includes("function reindex") && app.includes("moveLayer")],
+  ["migração z -> index", model.includes("legacyOrder") && model.includes("reindex(nodes)")],
+  ["undo/redo", app.includes("function undo()") && app.includes("function redo()")],
+  ["importação/exportação JSON", app.includes("function exportProject()") && app.includes("async function importProject")],
+  ["erro de importação preserva projeto", app.includes("Importação falhou")],
+  ["sem service worker", !html.includes("serviceWorker") && !app.includes("serviceWorker") && !css.includes("serviceWorker")],
+  ["layout responsivo", css.includes("@media") && css.includes(".workspace") && html.includes("viewport-fit=cover")],
+  ["prévia com saída por fullscreen", app.includes("fullscreenchange") && app.includes("exitPreview") && html.includes('id="previewExit"')],
+  ["módulos presentes", ["format.js", "icons.js", "props-view.js", "stage-view.js"].every(f => fs.existsSync(path.join("assets/js", f)))],
+  ["app importa módulos", app.includes('./js/model.js') && app.includes('./js/layout.js') && app.includes('./js/measure.js') && app.includes('./js/stage-view.js')]
 ];
 
-const failed = checks.filter(([,ok]) => !ok);
-for (const [name,ok] of checks) console.log(`${ok ? "OK" : "FAIL"} - ${name}`);
+const failed = checks.filter(([, ok]) => !ok);
+for (const [name, ok] of checks) console.log(`${ok ? "OK" : "FAIL"} - ${name}`);
 if (failed.length) {
   console.error(`Falharam ${failed.length} verificações.`);
   process.exit(1);
 }
 console.log("Smoke tests concluídos.");
-
 
 // Chrome já instalado no executor Linux do GitHub.
 if (process.env.GITHUB_ACTIONS === "true") await import("./mobile.mjs");
