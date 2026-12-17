@@ -192,7 +192,7 @@ const server = createServer((req, res) => {
     res.end(harness);
     return;
   }
-  if (!path.startsWith("/assets/") || path.includes("..") || !existsSync("." + path)) {
+  if (path.includes("..") || !existsSync("." + path)) {
     res.writeHead(404).end();
     return;
   }
