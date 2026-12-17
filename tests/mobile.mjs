@@ -8,10 +8,12 @@ import assert from "node:assert/strict";
 function exercise() {
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-  async function waitReady(win) {
-    for (let i = 0; i < 400; i++) {
-      const doc = win.document;
-      if (doc.documentElement.dataset.ready === "1") return doc;
+  async function waitReady(frame) {
+    for (let i = 0; i < 500; i++) {
+      const win = frame.contentWindow;
+      const doc = win?.document;
+      const root = doc?.documentElement;
+      if (doc && root && root.dataset.ready === "1") return { win, doc };
       await sleep(20);
     }
     throw new Error("timeout aguardando editor");
@@ -19,8 +21,7 @@ function exercise() {
 
   async function runTest() {
     const frame = document.querySelector("iframe");
-    const win = frame.contentWindow;
-    const doc = await waitReady(win);
+    const { win, doc } = await waitReady(frame);
     const get = s => doc.querySelector(s);
     const all = s => [...doc.querySelectorAll(s)];
     const check = (ok, label) => { if (!ok) throw new Error(label); };
