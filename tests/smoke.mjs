@@ -58,7 +58,7 @@ const checks = [
   ["passos por clique e por toque", app.includes("function stepClick") && app.includes("function commitStep") && app.includes("function stepConfig") && css.includes("user-select:none")],
   ["CI cobre os novos módulos", ["color", "color-picker", "theme-view"].every(f => workflow.includes(f))],
   ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html)],
-  ["guias não cobrem a seleção", stageView.includes("overlapsBox") && !stageView.includes("resize-handle") && !css.includes(".resize-handle")]
+  ["guias não cobrem a seleção", stageView.includes("placeLabel") && stageView.includes("fits(") && !stageView.includes("resize-handle") && !css.includes(".resize-handle")]
 ];
 
 const failed = checks.filter(([, ok]) => !ok);

@@ -222,7 +222,7 @@ export function renderOverlayView(ctx) {
   }
   guides.append(svgEl("circle", { cx: ax, cy: ay, r: 2.2, class: "guide-anchor" }));
 
-  // Rótulos das cotas ficam fora da caixa selecionada para não cobrir o conteúdo.
+  // Rótulos das cotas ficam fora da caixa selecionada (e um do outro) para não cobrir o conteúdo.
   const boxScreen = {
     l: sx(res.x), t: sx(res.y),
     r: sx(res.x + res.w), b: sx(res.y + res.h)
@@ -230,32 +230,57 @@ export function renderOverlayView(ctx) {
   const halfH = 8;
   const gap = 5;
   const clampX = (cx, width) => clamp(cx, width / 2 + 3, Math.max(width / 2 + 3, W - width / 2 - 3));
-  const clampY = cy => clamp(cy, 10, Math.max(10, H - 10));
-  const overlapsBox = (cx, cy, width) =>
-    cx + width / 2 > boxScreen.l - 2 && cx - width / 2 < boxScreen.r + 2 &&
-    cy + halfH > boxScreen.t - 2 && cy - halfH < boxScreen.b + 2;
+  const clampY = cy => clamp(cy, 11, Math.max(11, H - 11));
+  const placed = [];
+  const fits = (cx, cy, width) => {
+    const l = cx - width / 2, r = cx + width / 2, t = cy - halfH, b = cy + halfH;
+    if (l < 3 || r > W - 3 || t < 3 || b > H - 3) return false;
+    if (r > boxScreen.l - 2 && l < boxScreen.r + 2 && b > boxScreen.t - 2 && t < boxScreen.b + 2) return false;
+    return placed.every(o => r <= o.l - 2 || l >= o.r + 2 || b <= o.t - 2 || t >= o.b + 2);
+  };
+  const placeLabel = (text, candidates) => {
+    const width = pillWidth(text);
+    let pick = candidates.find(([cx, cy]) => fits(cx, cy, width));
+    if (!pick) {
+      const [cx, cy] = candidates[0];
+      pick = [clampX(cx, width), clampY(cy)];
+    }
+    const [cx, cy] = pick;
+    placed.push({ l: cx - width / 2, r: cx + width / 2, t: cy - halfH, b: cy + halfH });
+    appendPill(guides, cx, cy, text, true, W, H);
+  };
 
+  const aboveY = boxScreen.t - 11;
+  const belowY = boxScreen.b + 11;
   const xText = `X ${fmtInt(res.anchorRelX)}`;
-  const yText = `Y ${fmtInt(res.anchorRelY)}`;
   const xWidth = pillWidth(xText);
-  const xLabelX = clampX((pL + ax) / 2, xWidth);
-  let xLabelY = boxScreen.t - 11 >= 10 ? boxScreen.t - 11 : boxScreen.b + 11;
-  xLabelY = clampY(xLabelY);
-  if (overlapsBox(xLabelX, xLabelY, xWidth)) {
-    xLabelY = clampY(xLabelY < boxScreen.t ? boxScreen.b + 11 : boxScreen.t - 11);
-  }
-  appendPill(guides, xLabelX, xLabelY, xText, true, W, H);
+  const xMid = (pL + ax) / 2;
+  const xLeft = clampX(boxScreen.l + xWidth / 2, xWidth);
+  const xCandidates = [
+    [clampX(xMid, xWidth), aboveY],
+    [clampX(xMid, xWidth), belowY],
+    [xLeft, aboveY],
+    [xLeft, belowY]
+  ];
+  placeLabel(xText, xCandidates);
 
+  const yText = `Y ${fmtInt(res.anchorRelY)}`;
   const yWidth = pillWidth(yText);
-  let yLabelX = boxScreen.r + gap + yWidth / 2;
-  if (yLabelX + yWidth / 2 > W - 3) yLabelX = boxScreen.l - gap - yWidth / 2;
-  let yLabelY = clampY((pT + ay) / 2);
-  if (yLabelX - yWidth / 2 < 3) {
-    // Sem espaço lateral: empilha no lado oposto ao rótulo X.
-    yLabelX = clampX(boxScreen.l + yWidth / 2, yWidth);
-    yLabelY = xLabelY <= boxScreen.t ? clampY(boxScreen.b + 11) : clampY(boxScreen.t - 11);
-  }
-  appendPill(guides, yLabelX, yLabelY, yText, true, W, H);
+  const yMid = clampY((pT + ay) / 2);
+  const edge = 3;
+  const yCandidates = [
+    [boxScreen.r + gap + yWidth / 2, yMid],
+    [boxScreen.l - gap - yWidth / 2, yMid],
+    [clampX(boxScreen.l + yWidth / 2 + edge, yWidth), aboveY],
+    [clampX(boxScreen.r - yWidth / 2 - edge, yWidth), aboveY],
+    [clampX(boxScreen.l + yWidth / 2 + edge, yWidth), belowY],
+    [clampX(boxScreen.r - yWidth / 2 - edge, yWidth), belowY],
+    [clampX(pL + yWidth / 2 + edge, yWidth), aboveY],
+    [clampX(pR - yWidth / 2 - edge, yWidth), aboveY],
+    [clampX(pL + yWidth / 2 + edge, yWidth), belowY],
+    [clampX(pR - yWidth / 2 - edge, yWidth), belowY]
+  ];
+  placeLabel(yText, yCandidates);
 
   // Caixa de seleção em pixels de tela (não escala com o zoom), sem alça sobre o conteúdo.
   const box = document.createElement("div");

@@ -261,9 +261,9 @@ sobreposição de seleção na mesma etapa (ver abaixo).
   redimensionar (34 px) cobria o conteúdo em elementos pequenos.
 - A alça circular `.resize-handle` foi removida do palco (e o tratamento de resize por
   ponteiro em `assets/app.js`); largura/altura continuam editáveis na aba **Medidas**.
-- Os rótulos `X`/`Y` das cotas agora são posicionados fora da caixa selecionada
-  (`overlapsBox`/candidatos acima/abaixo e laterais) em `renderOverlayView`, com fallback
-  empilhado quando não há espaço lateral.
+- Os rótulos `X`/`Y` das cotas agora são posicionados fora da caixa selecionada e um do outro
+  (`placeLabel`/`fits` com candidatos acima/abaixo e laterais) em `renderOverlayView`, com
+  fallback para o primeiro candidato quando não há espaço livre.
 - Linhas de guia, cota, moldura do pai e ponto de âncora ficaram mais discretos (opacidades
   e espessuras menores). A caixa de seleção continua em pixels de tela, independente do zoom.
 
