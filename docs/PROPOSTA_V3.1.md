@@ -1,8 +1,8 @@
 # Proposta v3.1 — base confiável, depois recursos
 
 Atualizado: 2026-12-18
-Status: aprovada. Etapas 1–3 publicadas em `main` (PRs #2, #3 e #7); ajuste mobile v3.1.5 (sem
-fullscreen, barras do sistema visíveis). Etapas 4–7 pendentes.
+Status: aprovada. Etapas 1–3 publicadas em `main` (PRs #2, #3 e #7); ajustes mobile v3.1.5/v3.1.6
+(sem fullscreen — barras do sistema visíveis). Etapas 4–7 pendentes.
 
 ## 1. Objetivo do produto
 

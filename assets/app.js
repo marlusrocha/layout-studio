@@ -3,17 +3,17 @@ import {
   normalizeColor, normalizeFamily, defaultProject, defaultTheme, makeNode, normalizeProject,
   isLegacySchema, anchorFrom, WEIGHTS, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
   applyTypographyStyle, typographyStyle, STATE_KEYS, STATE_LABELS
-} from "./js/model.js?v=38";
-import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=38";
-import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=38";
-import { ICON_PATHS, icon } from "./js/icons.js?v=38";
-import { buildPropertiesView } from "./js/props-view.js?v=38";
-import { buildThemeView } from "./js/theme-view.js?v=38";
-import { createColorPicker } from "./js/color-picker.js?v=38";
-import { parseColor, rgbaToHex } from "./js/color.js?v=38";
-import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=38";
-import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=38";
-import { registerPwa } from "./js/pwa.js?v=38";
+} from "./js/model.js?v=39";
+import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=39";
+import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=39";
+import { ICON_PATHS, icon } from "./js/icons.js?v=39";
+import { buildPropertiesView } from "./js/props-view.js?v=39";
+import { buildThemeView } from "./js/theme-view.js?v=39";
+import { createColorPicker } from "./js/color-picker.js?v=39";
+import { parseColor, rgbaToHex } from "./js/color.js?v=39";
+import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=39";
+import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=39";
+import { registerPwa } from "./js/pwa.js?v=39";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1328,19 +1328,13 @@ async function importProject(file) {
     toast(`Importação falhou: ${error?.message || "JSON inválido"}`);
   }
 }
-async function enterPreview() {
+function enterPreview() {
   document.body.classList.add("preview");
   renderStage();
   requestAnimationFrame(fitStage);
-  if (matchMedia("(orientation: landscape)").matches && document.documentElement.requestFullscreen) {
-    try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch { /* fullscreen opcional */ }
-  }
 }
-async function exitPreview() {
+function exitPreview() {
   document.body.classList.remove("preview");
-  if (document.fullscreenElement) {
-    try { await document.exitFullscreen(); } catch { /* ignora */ }
-  }
   renderAll();
   requestAnimationFrame(fitStage);
 }
@@ -1393,10 +1387,6 @@ function queueFit() {
 }
 window.addEventListener("resize", queueFit);
 window.visualViewport?.addEventListener("resize", queueFit);
-document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && document.body.classList.contains("preview")) exitPreview();
-  else queueFit();
-});
 
 // ---------- projeto de exemplo e inicialização ----------
 function createExample() {

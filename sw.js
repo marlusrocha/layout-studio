@@ -2,7 +2,7 @@
 // (standalone, preservando barra de status e navegação do sistema).
 // Estratégia: rede primeiro (sem cache HTTP) e cache versionado só como reserva offline.
 // Assim uma publicação nova aparece na próxima abertura online, sem ficar presa no cache.
-const VERSION = "38";
+const VERSION = "39";
 const CACHE = `layout-studio-${VERSION}`;
 const BASE = self.location.href;
 const absolute = path => new URL(path, BASE).href;
@@ -12,19 +12,19 @@ const CORE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./assets/styles.css?v=38",
-  "./assets/app.js?v=38",
-  "./assets/js/pwa.js?v=38",
-  "./assets/js/model.js?v=38",
-  "./assets/js/layout.js?v=38",
-  "./assets/js/measure.js?v=38",
-  "./assets/js/icons.js?v=38",
-  "./assets/js/props-view.js?v=38",
-  "./assets/js/theme-view.js?v=38",
-  "./assets/js/color-picker.js?v=38",
-  "./assets/js/color.js?v=38",
-  "./assets/js/stage-view.js?v=38",
-  "./assets/js/format.js?v=38",
+  "./assets/styles.css?v=39",
+  "./assets/app.js?v=39",
+  "./assets/js/pwa.js?v=39",
+  "./assets/js/model.js?v=39",
+  "./assets/js/layout.js?v=39",
+  "./assets/js/measure.js?v=39",
+  "./assets/js/icons.js?v=39",
+  "./assets/js/props-view.js?v=39",
+  "./assets/js/theme-view.js?v=39",
+  "./assets/js/color-picker.js?v=39",
+  "./assets/js/color.js?v=39",
+  "./assets/js/stage-view.js?v=39",
+  "./assets/js/format.js?v=39",
   "./assets/fonts/roboto.woff2",
   "./assets/fonts/roboto-condensed.woff2",
   "./assets/fonts/montserrat.woff2",

@@ -9,6 +9,11 @@
   --line:#323b4d;--text:#f3f5f8;--muted:#aab2c0;--accent:#7c6cff;--danger:#ff6b79;
   --safe-top:env(safe-area-inset-top);--safe-bottom:max(8px,env(safe-area-inset-bottom));
 }
+/* App instalado/standalone: garante folga mínima mesmo se env() retornar 0,
+   mantendo barra de status e navegação do sistema sempre visíveis. */
+@media (display-mode:standalone),(display-mode:minimal-ui),(display-mode:fullscreen){
+  :root{--safe-top:max(22px,env(safe-area-inset-top));--safe-bottom:max(14px,env(safe-area-inset-bottom))}
+}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 body{min-height:100dvh}
