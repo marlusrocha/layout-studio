@@ -308,3 +308,72 @@ sobreposição de seleção na mesma etapa (ver abaixo).
 - `node tests/smoke.mjs`: 43 verificações, incluindo painel Tema, seletor de cor, alinhamento por posição, passos por clique/toque, cobertura do CI, PWA instalável, versionamento de cache e ausência de alça sobre o conteúdo: OK.
 - `tests/mobile.mjs`: acrescenta teste dos `−`/`+` (clique, toque, toque com click e toque contínuo), seis alinhamentos contra o pai com valores numéricos, alinhamento contra irmão (base e centro), nove âncoras preservando a caixa, undo/redo pela âncora, fluxo do Tema (aplicar, atualizar vínculo, preservar sobrescrita) e abertura/validação/fechamento do seletor de cor. Requer Chrome; roda no CI.
 - Verificação auxiliar local (jsdom em `/tmp`, fora do repositório) confirmou: clique +/−, toque, toque+click sem duplicação, repetição ao segurar, seis botões de alinhamento com ícones, fluxo do Tema com sobrescrita preservada e seletor de cor abrindo/fechando.
+
+## Etapa 3 v3.1 — estados e efeitos (branch `feat/v3.1-etapa3`)
+Estado: implementada na branch `feat/v3.1-etapa3` (marca `v3.1.4`, cache `?v=37`), com validação
+local verde. Publicação segue o fluxo de PR + `Static validation` no GitHub Actions.
+
+### Modelo
+- Novos tipos `checkbox` e `radio` no catálogo (comportamento de botão com rótulo; a lista virá na
+  Etapa 4): `props.checked` (bool, padrão `false`) e `props.group` (string, agrupa rádios/opções);
+  por padrão `wrap` nos dois eixos, rótulo `props.text`, alinhamento à esquerda e vertical centro.
+- `states` normalizado por `normalizeStates` (`normal`, `focused`, `pressed`, `selected`,
+  `disabled`): cada estado pode sobrescrever `background`, `color`, `opacity`, `scale`, `shadow`,
+  `radius` e `border.{width,color,style}`. Campos fora da allowlist são descartados; limites são
+  aplicados (escala 0.5–2, opacidade 0–100, sombra 0–100, cantos 0–999, borda 0–100); cores viram
+  `#rrggbbaa`; estado vazio é removido do JSON.
+- `transition` (0–5000 ms, padrão 0) é um campo opcional do nó (`normalizeTransition`).
+- `style.effects.shadow` normalizado (`{x, y, blur, color}`; desfoque padrão 0 para não mudar
+  visuais existentes) e editável na aba Estilo.
+- O vínculo `textStyle` do tema passou a valer também para `checkbox`/`radio` (e o botão
+  "Aplicar" do painel Tema os aceita).
+
+### Motor e palco
+- `controlExtras(node, fontSize)` em `assets/js/layout.js`: o `wrap` de checkbox/radio mede
+  rótulo + controle + espaço (`controle ≈ 1.25×fonte`, `espaço ≈ 0.4×fonte`), e a altura abraça
+  o máximo entre controle e texto (sem folga fantasma).
+- `effectiveStyle(node, state)` em `assets/js/stage-view.js` mescla o estado simulado com o estilo
+  base e aplica no elemento: fundo, cor, borda, opacidade, cantos, `box-shadow` da sombra e
+  `transform: scale(...)` (origem no centro). A simulação é visual, não altera o JSON (o palco
+  recebe `previewState`/`previewNodeId` do app).
+- Renderização de checkbox (quadrado com check) e radio (círculo com ponto) no palco, com a cor do
+  elemento como destaque e marcados quando `props.checked`.
+
+### Inspetor
+- Aba **Estados** para botão/checkbox/radio (`assets/js/props-view.js`, `statesSection`):
+  - chips de **prévia no palco** (Normal/Foco/Pressionado/Selecionado/Desabilitado) — simulam o
+    estado no elemento selecionado sem sair do editor; "Normal" encerra a prévia;
+  - transição (ms) em largura total;
+  - seletor de estado a editar (chip ativo; marcador `·` indica estado com sobrescritas);
+  - editor por estado com fundo, cor do texto, opacidade, escala, sombra, cantos e borda — o
+    campo mostra o valor efetivo (sobrescrita ou padrão do elemento) e ganha `×` para devolver o
+    padrão; "Limpar estado" e "Limpar todos".
+- Aba Elemento para checkbox/radio: alternar **Marcado/Selecionado** e campo **Grupo (opcional)**.
+- Nova base de efeitos: sombra (desfoque + cor) na aba Estilo.
+
+### Catálogo e ícones
+- Botões Checkbox e Radio no catálogo de inserção; ícones `check_box` e `radio_button_checked`
+  adicionados a `assets/js/icons.js`; `TYPE_LABELS`/`TYPE_ICONS` de `format.js` cobrem os dois tipos.
+
+### Validação local
+- `for f in assets/app.js assets/js/*.js sw.js tests/*.mjs; do node --check "$f"; done`: OK.
+- `node tests/layout.test.mjs`: 21 verificações — inclui normalização de estados (limites, campos
+  desconhecidos, estado vazio), `transition`, defaults de checkbox/radio, `wrap` com controle
+  (179×63 para rótulo "Marcar" com fonte 34 e padding 10), persistência de `states`/`checked`/
+  `group` e efeito de sombra no estilo: OK.
+- `node tests/pwa.test.mjs`: manifesto, ícones, SW e cache `?v=37` versionado: OK.
+- `node tests/smoke.mjs`: 46 verificações — novos checks para catálogo de checkbox/radio,
+  normalização de estados, aba Estados no inspetor e efeitos de sombra/escala no palco: OK.
+- `tests/mobile.mjs` (CI, Chrome): insere checkbox, alterna marcado, sobrescreve a escala do
+  estado focado pelo stepper, simula foco no palco (`transform: scale`), volta ao normal e limpa
+  o estado. Sem Chrome local no Termux; execução depende do `Static validation`.
+- Verificação funcional auxiliar em Node (cópia em `/tmp` sem `?v=`) confirmou o HTML da aba
+  Estados (chips, transição, campos por estado, borda, "Limpar estado"), o Elemento de checkbox
+  (Marcado/Grupo) e que texto não ganha a aba Estados.
+
+### Pendências/limitações
+- Mergir `feat/v3.1-etapa3` em `main` (PR) e publicar no GitHub Pages com `Static validation` verde.
+- A simulação de foco acontece apenas no elemento selecionado; a TV usará o mesmo `states` com
+  `focused` = foco do D-pad, `pressed` = pressionar, `selected` = alternado, `disabled` = desabilitado.
+- Etapas 4–7 da v3.1 (componentes/listas, mídia, app Android TV + fixtures, sincronização)
+  permanecem pendentes.

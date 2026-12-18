@@ -10,6 +10,7 @@ const measure = fs.readFileSync("assets/js/measure.js", "utf8");
 const icons = fs.readFileSync("assets/js/icons.js", "utf8");
 const stageView = fs.readFileSync("assets/js/stage-view.js", "utf8");
 const propsView = fs.readFileSync("assets/js/props-view.js", "utf8");
+const format = fs.readFileSync("assets/js/format.js", "utf8");
 const color = fs.readFileSync("assets/js/color.js", "utf8");
 const colorPicker = fs.readFileSync("assets/js/color-picker.js", "utf8");
 const themeView = fs.readFileSync("assets/js/theme-view.js", "utf8");
@@ -57,8 +58,13 @@ const checks = [
   ["alinhamento compacto por posição", propsView.includes("align-btn") && propsView.includes("align-row") && propsView.includes("ALIGN_ICON") && css.includes(".align-btn") && ["align_left", "align_h_center", "align_right", "align_top", "align_v_center", "align_bottom"].every(name => icons.includes(`"${name}"`))],
   ["passos por clique e por toque", app.includes("function stepClick") && app.includes("function commitStep") && app.includes("function stepConfig") && css.includes("user-select:none")],
   ["CI cobre os novos módulos", ["color", "color-picker", "theme-view"].every(f => workflow.includes(f))],
-  ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html) && [app, layout, model, stageView, propsView, themeView, colorPicker].every(src => !/from "\.\/[^"]+\.js"/.test(src))],
-  ["guias não cobrem a seleção", stageView.includes("placeLabel") && stageView.includes("fits(") && !stageView.includes("resize-handle") && !css.includes(".resize-handle")]
+  ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html) && [app, layout, model, stageView, propsView, themeView, colorPicker, format].every(src => !/from "\.\/[^"]+\.js"/.test(src))],
+  ["guias não cobrem a seleção", stageView.includes("placeLabel") && stageView.includes("fits(") && !stageView.includes("resize-handle") && !css.includes(".resize-handle")],
+  ["checkbox e radio no catálogo", html.includes('data-add="checkbox"') && html.includes('data-add="radio"') && model.includes('"checkbox"') && model.includes('"radio"') && icons.includes('"check_box"') && icons.includes('"radio_button_checked"') && format.includes('checkbox: "Checkbox"') && format.includes('radio: "Radio"')],
+  ["estados normalizados no modelo", model.includes("export const STATE_KEYS") && model.includes("export function normalizeStates") && model.includes("export function normalizeTransition") && model.includes('"focused"') && model.includes('"disabled"')],
+  ["aba Estados no inspetor", propsView.includes("state-field") && propsView.includes("data-preview-state") && propsView.includes("data-edit-state") && propsView.includes('stepper("Transição (ms)", "transition"') && app.includes("setPreviewState") && app.includes("clearStateOverride")],
+  ["efeitos de sombra e escala no palco", stageView.includes("effectiveStyle") && stageView.includes("boxShadow") && stageView.includes("scale(") && stageView.includes("node-control") && app.includes("style.effects.shadow") && model.includes("effects")],
+  ["estado simulado não altera o JSON", app.includes("previewState") && propsView.includes("previewState = null")]
 ];
 
 const failed = checks.filter(([, ok]) => !ok);

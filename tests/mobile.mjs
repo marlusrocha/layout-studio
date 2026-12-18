@@ -302,6 +302,35 @@ function exercise() {
     check(get("#colorPicker").hidden, "seletor de cor fechado");
     check(get('[data-color-path="style.background"]').dataset.colorValue === colorBefore, "cor inalterada ao fechar");
 
+    // 11b. Checkbox: inserir, marcar e simular estado (foco) no palco.
+    await click('.bottom-nav button[data-tab="insert"]');
+    check(Boolean(get('[data-add="checkbox"]')) && Boolean(get('[data-add="radio"]')), "catálogo com checkbox e radio");
+    await click('[data-add="checkbox"]');
+    check(get("#stage .node.selected")?.classList.contains("type-checkbox"), "checkbox inserido e selecionado");
+    await tab("Elemento");
+    const checkboxControl = () => get("#stage .node.selected .node-control");
+    check(Boolean(checkboxControl()), "controle do checkbox no palco");
+    await click('[data-action="toggle-checked"]');
+    check(checkboxControl()?.classList.contains("checked"), "checkbox marcado no palco");
+    await tab("Estados");
+    check(Boolean(get('[data-preview-state="focused"]')), "chip de prévia de foco");
+    check(all('[data-edit-state]').length === 5, "cinco estados para editar");
+    const scalePlus = all('[data-step-path="states.focused.scale"]').find(b => b.dataset.stepDelta === "0.02");
+    check(Boolean(scalePlus), "stepper de escala do estado focado");
+    await click(scalePlus);
+    check(Number(get('[data-path="states.focused.scale"]').value) === 1.02, "escala sobrescrita no estado focado");
+    check(Boolean(get(".state-field.overridden")), "campo marcado como sobrescrita");
+    await click('[data-preview-state="focused"]');
+    check(get("#stage .node.selected").style.transform.includes("scale"), "palco aplica a escala do estado focado");
+    check(get("#stage .node.selected").classList.contains("state-focused"), "nó marcado com estado simulado");
+    await click('[data-preview-state="normal"]');
+    check(get("#stage .node.selected").style.transform === "none" || get("#stage .node.selected").style.transform === "", "prévia normal zera a escala");
+    await click('[data-action="state-clear-state:focused"]');
+    check(all(".state-field.overridden").length === 0, "estado limpo volta aos padrões");
+    await tab("Elemento");
+    await click('[data-action="toggle-checked"]');
+    check(!checkboxControl()?.classList.contains("checked"), "checkbox desmarcado");
+
     // 12. Prévia sem guias/controles e retorno ao editor.
     await click("#previewBtn");
     check(doc.body.classList.contains("preview"), "modo prévia");

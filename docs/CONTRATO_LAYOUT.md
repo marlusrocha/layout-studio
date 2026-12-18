@@ -1,7 +1,8 @@
 # Contrato de layout — v3.1
 
-Status: **Etapa 1 implementada no editor** (branch `feat/v3.1-etapa1`, migração v3 → v3.1 com
-backup). O formato gravado passa a ser `layout-studio/v3.1` (`version: 4`) após a publicação. Este
+Status: **Etapa 3 implementada no editor** (branch `feat/v3.1-etapa3`): tipos `checkbox`/`radio`,
+`states` (normal/focused/pressed/selected/disabled) e `transition` editáveis, além de
+`style.effects.shadow`. O formato gravado é `layout-studio/v3.1` (`version: 4`). Este
 documento define o contrato e serve de referência para o editor (JavaScript) e para o renderizador
 Android (Kotlin + Compose TV).
 

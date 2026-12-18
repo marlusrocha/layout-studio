@@ -7,6 +7,19 @@ Pipeline: editor → JSON canônico → intermediário (renderizador em runtime)
 A **Etapa 2 da v3.1** (tipografia e cores) está publicada em `main` (PR #3, com CI verde), sobre
 a Etapa 1 (PR #2):
 
+### Em andamento: Etapa 3 da v3.1 (estados e efeitos)
+Implementada na branch `feat/v3.1-etapa3` (marca `v3.1.4`, cache `?v=37`), aguardando PR e
+validação no Actions:
+
+- tipos **Checkbox** e **Radio** no catálogo, com `props.checked` (Marcado/Selecionado) e
+  `props.group` (agrupar rádios/opções);
+- **aba Estados** no inspetor (botão/checkbox/radio): prévia no palco por estado
+  (normal/foco/pressionado/selecionado/desabilitado), transição em ms e edição de sobrescritas
+  (fundo, cor do texto, opacidade, escala, sombra, cantos e borda) com retorno ao padrão;
+- **efeitos**: `style.effects.shadow` no estilo base e `scale`/`sombra` por estado;
+- `states`/`transition` normalizados e gravados no JSON canônico para o renderizador Android
+  (`focused` = foco D-pad, `pressed` = pressionar, `selected` = alternado, `disabled` = desabilitado).
+
 - painel **Tema** com os oito estilos de texto (Título 1–6, Corpo, Legenda): fonte, tamanho, peso,
   entrelinha, entre letras e caixa, com prévia e paleta editável;
 - elemento referencia o estilo pelo campo opcional `textStyle` e pode sobrescrever campos; o tema
@@ -48,7 +61,7 @@ A **Etapa 1 da v3.1** (PR #2) trouxe:
 O CI do commit `69906bf` (v3) estava vermelho por regressão de `autoW/autoH`; a Etapa 1 substitui
 esse mecanismo pelos modos `wrap`/`match` e corrige os testes.
 
-Próximas etapas da v3.1 (ver `docs/PROPOSTA_V3.1.md`): estados/efeitos, componentes/listas,
+Próximas etapas da v3.1 (ver `docs/PROPOSTA_V3.1.md`): componentes/listas,
 imagem/vídeo, app Android TV + fixtures, sincronização.
 
 Documentos:

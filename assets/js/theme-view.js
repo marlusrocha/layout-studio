@@ -1,7 +1,7 @@
 // Modelos HTML do painel Tema: tipografia Título 1–6/Corpo/Legenda e paleta editável.
-import { TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, typographyStyle } from "./model.js?v=36";
-import { FONT_OPTIONS, escapeHtml, fmt } from "./format.js?v=36";
-import { fontStack } from "./measure.js?v=36";
+import { TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, typographyStyle } from "./model.js?v=37";
+import { FONT_OPTIONS, escapeHtml, fmt } from "./format.js?v=37";
+import { fontStack } from "./measure.js?v=37";
 
 const WEIGHT_OPTIONS = [["400", "Normal"], ["500", "Médio"], ["600", "Semibold"], ["700", "Negrito"]];
 const TRANSFORM_OPTIONS = [["none", "Original"], ["uppercase", "Maiúsculas"], ["lowercase", "Minúsculas"], ["capitalize", "Iniciais"]];
@@ -17,7 +17,7 @@ function typeChip(theme, key, active) {
 
 function typographySection(theme, active, selectedNode) {
   const t = typographyStyle(theme, active);
-  const canApply = Boolean(selectedNode && (selectedNode.type === "text" || selectedNode.type === "button"));
+  const canApply = Boolean(selectedNode && ["text", "button", "checkbox", "radio"].includes(selectedNode.type));
   const linked = canApply && selectedNode.textStyle === active;
   const label = TEXT_STYLE_LABELS[active];
   const field = (name, title, control) => `<div class="field"><label>${escapeHtml(title)}</label>${control}</div>`;

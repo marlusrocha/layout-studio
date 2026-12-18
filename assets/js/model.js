@@ -1,5 +1,5 @@
 // Modelo canônico v3.1: fábrica de nós, normalização, validação e migração v3 -> v3.1.
-import { parseColor, rgbaToHex } from "./color.js?v=36";
+import { parseColor, rgbaToHex } from "./color.js?v=37";
 
 export const SCHEMA = "layout-studio/v3.1";
 export const VERSION = 4;
@@ -9,10 +9,56 @@ export const LOGICAL_HEIGHT = 1080;
 export const STORAGE_KEY = "layout-studio-v3-project";
 export const BACKUP_KEY = "layout-studio-v3-project-backup";
 
-export const TYPES = ["text", "button", "icon", "image", "container", "player"];
+export const TYPES = ["text", "button", "icon", "image", "container", "player", "checkbox", "radio"];
 export const FAMILIES = ["roboto", "roboto-condensed", "montserrat", "inter", "sans-serif"];
 export const WEIGHTS = ["400", "500", "600", "700"];
-const TEXT_TYPES = new Set(["text", "button"]);
+// Tipos que aceitam vínculo de estilo do tema (textStyle).
+const TEXT_TYPES = new Set(["text", "button", "checkbox", "radio"]);
+
+// Estados de interação (v3.1): cada estado sobrescreve campos de style e pode
+// adicionar scale/shadow. Normalizado por normalizeStates.
+export const STATE_KEYS = ["normal", "focused", "pressed", "selected", "disabled"];
+export const STATE_LABELS = {
+  normal: "Normal", focused: "Foco", pressed: "Pressionado",
+  selected: "Selecionado", disabled: "Desabilitado"
+};
+export const STATE_FIELDS = ["background", "color", "border", "opacity", "scale", "shadow", "radius"];
+
+export function defaultStates() {
+  // Começa vazio: um estado sem sobrescritas usa os padrões do elemento.
+  return {};
+}
+
+export function normalizeStates(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const out = {};
+  for (const key of STATE_KEYS) {
+    const src = raw[key];
+    if (!src || typeof src !== "object") continue;
+    const state = {};
+    if (src.background != null) state.background = normalizeColor(src.background, "#00000000");
+    if (src.color != null) state.color = normalizeColor(src.color, "#ffffffff");
+    if (src.opacity != null) state.opacity = clamp(Math.round(num(src.opacity, 100) * 100) / 100, 0, 100);
+    if (src.scale != null) state.scale = Math.round(clamp(num(src.scale, 1), 0.5, 2) * 100) / 100;
+    if (src.shadow != null) state.shadow = Math.round(clamp(num(src.shadow, 0), 0, 100));
+    if (src.radius != null) state.radius = clamp(Math.round(num(src.radius, 0)), 0, 999);
+    if (src.border && typeof src.border === "object") {
+      const border = {};
+      if (src.border.width != null) border.width = clamp(Math.round(num(src.border.width, 0)), 0, 100);
+      if (src.border.color != null) border.color = normalizeColor(src.border.color, "#ffffffff");
+      if (["solid", "dashed", "dotted"].includes(src.border.style)) border.style = src.border.style;
+      if (Object.keys(border).length) state.border = border;
+    }
+    if (Object.keys(state).length) out[key] = state;
+  }
+  return out;
+}
+
+export function normalizeTransition(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(5000, Math.max(0, Math.round(n)));
+}
 
 // Encostos de 9 pontos usados para posicionar o nó dentro do pai.
 export const ANCHORS = {
@@ -179,7 +225,8 @@ export function defaultStyle() {
     text: {
       align: "center", vertical: "center", leading: 1.2, tracking: 0,
       wrap: "auto", overflow: "clip", transform: "none", decoration: "none"
-    }
+    },
+    effects: { shadow: { x: 0, y: 4, blur: 0, color: "#00000066" } }
   };
 }
 
@@ -217,6 +264,20 @@ export function makeNode(type, parentId = null) {
     common.style.background = "#ffffffff";
     common.style.radius = 22;
     common.props.text = "Botão";
+  } else if (cleanType === "checkbox" || cleanType === "radio") {
+    const isCheck = cleanType === "checkbox";
+    common.name = isCheck ? "Checkbox" : "Radio";
+    common.width = { mode: "wrap", min: null, max: null };
+    common.height = { mode: "wrap", min: null, max: null };
+    common.style.background = "#00000000";
+    common.style.color = "#ffffffff";
+    common.style.font.size = 34;
+    common.style.text.align = "left";
+    common.style.text.vertical = "center";
+    common.style.padding = 10;
+    common.props.text = isCheck ? "Marcar" : "Escolher";
+    common.props.checked = false;
+    common.props.group = "";
   } else if (cleanType === "icon") {
     common.name = "Ícone";
     common.width = { mode: "fixed", value: 120, min: null, max: null };
@@ -312,6 +373,16 @@ function normalizeText(raw, base) {
 export function normalizeStyle(raw) {
   const base = defaultStyle();
   const src = raw && typeof raw === "object" ? raw : {};
+  const effects = { shadow: { ...base.effects.shadow } };
+  if (src.effects && typeof src.effects === "object" && src.effects.shadow && typeof src.effects.shadow === "object") {
+    const s = src.effects.shadow;
+    effects.shadow = {
+      x: clamp(Math.round(num(s.x, 0)), -200, 200),
+      y: clamp(Math.round(num(s.y, 0)), -200, 200),
+      blur: clamp(Math.round(num(s.blur, 0)), 0, 100),
+      color: normalizeColor(s.color, effects.shadow.color)
+    };
+  }
   return {
     background: normalizeColor(src.background, base.background),
     color: normalizeColor(src.color, base.color),
@@ -321,7 +392,8 @@ export function normalizeStyle(raw) {
     padding: clamp(num(src.padding, 0), 0, 500),
     margin: clamp(num(src.margin, 0), 0, 500),
     font: normalizeFont(src, base.font),
-    text: normalizeText(src, base.text)
+    text: normalizeText(src, base.text),
+    effects
   };
 }
 
@@ -386,6 +458,10 @@ export function normalizeNode(raw, indexFallback = 0) {
     src: String(propsSrc.src ?? ""),
     fit: ["cover", "contain", "fill"].includes(propsSrc.fit) ? propsSrc.fit : "cover"
   };
+  if (type === "checkbox" || type === "radio") {
+    props.checked = bool(propsSrc.checked, false);
+    props.group = String(propsSrc.group ?? "");
+  }
   if (propsSrc.intrinsic && typeof propsSrc.intrinsic === "object") {
     const iw = num(propsSrc.intrinsic.w, 0), ih = num(propsSrc.intrinsic.h, 0);
     if (iw > 0 && ih > 0) props.intrinsic = { w: iw, h: ih };
@@ -408,7 +484,10 @@ export function normalizeNode(raw, indexFallback = 0) {
     style: normalizeStyle(src.style),
     props
   };
-  if (src.states && typeof src.states === "object") node.states = clone(src.states);
+  const states = normalizeStates(src.states);
+  if (Object.keys(states).length) node.states = states;
+  const transition = normalizeTransition(src.transition);
+  if (transition > 0) node.transition = transition;
   if (src.textStyle && typeof src.textStyle === "string") node.textStyle = src.textStyle;
   return node;
 }

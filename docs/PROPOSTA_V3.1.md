@@ -1,8 +1,8 @@
 # Proposta v3.1 — base confiável, depois recursos
 
-Atualizado: 2026-12-17
-Status: aprovada. Etapa 1 publicada em `main` (PR #2). Etapa 2 implementada na branch
-`feat/v3.1-etapa2` (ver `docs/DEVCONTEXT.md`). Etapas 3–7 pendentes.
+Atualizado: 2026-12-18
+Status: aprovada. Etapas 1 e 2 publicadas em `main` (PR #2 e #3). Etapa 3 implementada na branch
+`feat/v3.1-etapa3` (ver `docs/DEVCONTEXT.md`). Etapas 4–7 pendentes.
 
 ## 1. Objetivo do produto
 
@@ -64,7 +64,10 @@ editor e TV é garantida por fixtures de conformidade (JSON + caixas esperadas).
    padrões editáveis. *(Implementado na branch `feat/v3.1-etapa2`: painel Tema com os oito
    estilos, vínculo `textStyle` no nó com sobrescritas, roda cromática com alfa/entrada validada,
    paleta do tema e recentes; além da correção dos botões `−`/`+` e da aba Alinhar compacta.)*
-3. **Estados e efeitos**: botão, checkbox e radio com estados e transições.
+3. **Estados e efeitos**: botão, checkbox e radio com estados e transições. *(Implementado na
+   branch `feat/v3.1-etapa3`: tipos `checkbox`/`radio` (mark, grupo), `states` normalizado com
+   prévia no palco por estado, `transition`, base de efeitos com sombra e `scale` por estado;
+   ver `docs/DEVCONTEXT.md`.)*
 4. **Componentes e listas**: lista de canais, EPG, card, menu; dados estáticos editáveis.
 5. **Mídia**: imagem/vídeo por URL e asset; player real na prévia.
 6. **App Android TV**: renderizador runtime em Kotlin + Compose TV + fixtures de conformidade.

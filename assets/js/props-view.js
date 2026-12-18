@@ -1,11 +1,12 @@
 // Modelos HTML do inspetor de propriedades (sem estado nem eventos).
 import {
   ANCHOR_KEYS, ANCHOR_LABELS, normalizeColor,
-  TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, textStyleOverrides
-} from "./model.js?v=36";
-import { anchorLimits, fixedBounds } from "./layout.js?v=36";
-import { fmt, escapeHtml, FONT_OPTIONS, MODE_OPTIONS, TYPE_LABELS } from "./format.js?v=36";
-import { ICON_PATHS, icon } from "./icons.js?v=36";
+  TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, textStyleOverrides,
+  STATE_KEYS, STATE_LABELS
+} from "./model.js?v=37";
+import { anchorLimits, fixedBounds } from "./layout.js?v=37";
+import { fmt, escapeHtml, FONT_OPTIONS, MODE_OPTIONS, TYPE_LABELS } from "./format.js?v=37";
+import { ICON_PATHS, icon } from "./icons.js?v=37";
 
 function stepper(label, path, value, step = 1, min = -99999, max = 99999) {
   return `<div class="field"><label>${escapeHtml(label)}</label><div class="stepper">
@@ -126,6 +127,7 @@ function alignmentSection(node, res, siblings, reference, parentName) {
 
 function styleSection(node) {
   const st = node.style;
+  const shadow = st.effects?.shadow || { blur: 0, color: "#00000066" };
   return `<section class="property-section">
     <h3>Estilo</h3>
     <div class="property-grid">
@@ -137,6 +139,9 @@ function styleSection(node) {
       ${colorField("Cor da borda", "style.border.color", st.border.color)}
       <button type="button" data-action="clear">Fundo transparente</button>
       ${selectField("Traço", "style.border.style", st.border.style, [["solid", "Contínuo"], ["dashed", "Tracejado"], ["dotted", "Pontilhado"]])}
+      ${stepper("Sombra (desfoque)", "style.effects.shadow.blur", shadow.blur, 1, 0, 100)}
+      ${colorField("Cor da sombra", "style.effects.shadow.color", shadow.color)}
+      <p class="hint full">Estados podem sobrescrever fundo, cor, borda, opacidade, escala e sombra por interação.</p>
     </div>
   </section>`;
 }
@@ -214,6 +219,12 @@ function elementSection(node, project, descendants) {
   if (node.type === "icon") {
     extras.push(selectField("Ícone", "props.icon", node.props.icon, Object.keys(ICON_PATHS).map(name => [name, name])));
   }
+  if (node.type === "checkbox" || node.type === "radio") {
+    const labelChecked = node.type === "radio" ? "Selecionado" : "Marcado";
+    extras.push(`<div class="field full"><div class="toggle-row"><button type="button" data-action="toggle-checked" class="${node.props.checked ? "active" : ""}">${labelChecked}</button></div></div>`);
+    extras.push(inputField("Grupo (opcional)", "props.group", node.props.group || "", "text",
+      `placeholder="${node.type === "radio" ? "rádios do mesmo grupo se alternam" : "agrupar opções"}"`));
+  }
   return `<section class="property-section">
     <h3>${TYPE_LABELS[node.type] || "Elemento"} · ${escapeHtml(node.type)}</h3>
     <div class="property-grid">
@@ -237,6 +248,61 @@ function behaviorSection(node) {
   </section>`;
 }
 
+// ---------- Estados e efeitos (Etapa 3) ----------
+function statesSection(node, stateEdit, previewState) {
+  const states = node.states || {};
+  const transition = Number(node.transition) || 0;
+  const target = STATE_KEYS.includes(stateEdit) ? stateEdit : "focused";
+  const ts = (states[target] && typeof states[target] === "object") ? states[target] : {};
+  const tborder = (ts.border && typeof ts.border === "object") ? ts.border : {};
+  const base = node.style;
+  const baseShadow = Number(base.effects?.shadow?.blur) || 0;
+
+  const chip = (key, active, attr) => {
+    const has = states[key] && Object.keys(states[key]).length > 0;
+    return `<button type="button" class="chip ${active ? "active" : ""}" ${attr}="${key}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(STATE_LABELS[key])}${has ? " ·" : ""}</button>`;
+  };
+  const previewRow = STATE_KEYS.map(key => chip(key, previewState === key, "data-preview-state")).join("");
+  const editRow = STATE_KEYS.map(key => chip(key, key === target, "data-edit-state")).join("");
+  const wrap = (inner, over, clearPath) => `<div class="field state-field${over ? " overridden" : ""}">${inner}${over ? `<button type="button" class="mini state-clear" data-action="state-clear:${clearPath}" aria-label="Usar o padrão do elemento" title="Usar o padrão do elemento">×</button>` : ""}</div>`;
+  const P = field => `states.${target}.${field}`;
+  const B = field => `states.${target}.border.${field}`;
+
+  return `<section class="property-section">
+    <h3>Estados</h3>
+    <div class="property-grid">
+      <div class="field full">
+        <label>Prévia no palco</label>
+        <div class="chip-row">${previewRow}</div>
+        <p class="hint">${previewState ? `Simulando <strong>${escapeHtml(STATE_LABELS[previewState])}</strong> no elemento selecionado.` : "Toque em um estado para simular o visual sem sair do editor."}</p>
+      </div>
+      ${`<div class="field full">${stepper("Transição (ms)", "transition", transition, 20, 0, 2000)}</div>`}
+      <div class="field full">
+        <label>Estado a editar</label>
+        <div class="chip-row">${editRow}</div>
+        <p class="hint">O marcador <strong>·</strong> indica estado com sobrescritas; vazio usa os padrões do elemento.</p>
+      </div>
+    </div>
+    <div class="state-editor" data-state-key="${target}">
+      ${Object.keys(ts).length ? "" : `<p class="hint state-empty-hint">${escapeHtml(STATE_LABELS[target])} usa os padrões do elemento.</p>`}
+      <div class="property-grid state-fields">
+        ${wrap(colorField("Fundo", P("background"), ts.background ?? base.background), ts.background != null, P("background"))}
+        ${wrap(colorField("Cor do texto", P("color"), ts.color ?? base.color), ts.color != null, P("color"))}
+        ${wrap(stepper("Opacidade", P("opacity"), ts.opacity ?? base.opacity, 1, 0, 100), ts.opacity != null, P("opacity"))}
+        ${wrap(stepper("Escala", P("scale"), ts.scale ?? 1, 0.02, 0.5, 2), ts.scale != null, P("scale"))}
+        ${wrap(stepper("Sombra", P("shadow"), ts.shadow ?? baseShadow, 1, 0, 100), ts.shadow != null, P("shadow"))}
+        ${wrap(stepper("Cantos", P("radius"), ts.radius ?? base.radius, 1, 0, 300), ts.radius != null, P("radius"))}
+        ${wrap(stepper("Borda", B("width"), tborder.width ?? base.border.width, 1, 0, 50), tborder.width != null, B("width"))}
+        ${wrap(colorField("Cor da borda", B("color"), tborder.color ?? base.border.color), tborder.color != null, B("color"))}
+      </div>
+      <div class="field full state-actions">
+        <button type="button" data-action="state-clear-state:${target}" ${Object.keys(ts).length ? "" : "disabled"}>Limpar ${escapeHtml(STATE_LABELS[target])}</button>
+        <button type="button" data-action="state-clear-all" ${Object.keys(states).length ? "" : "disabled"}>Limpar todos</button>
+      </div>
+    </div>
+  </section>`;
+}
+
 function screenHtml(project) {
   return `<section class="property-section">
     <h3>Tela</h3>
@@ -248,7 +314,7 @@ function screenHtml(project) {
   </section>`;
 }
 
-export function buildPropertiesView({ node, res, project, section, reference, siblings, parentName, descendants }) {
+export function buildPropertiesView({ node, res, project, section, reference, siblings, parentName, descendants, stateEdit = "focused", previewState = null }) {
   if (!node || !res) return { section, html: screenHtml(project) };
   const groups = {};
   groups["Medidas"] = dimensionsSection(node, res);
@@ -258,9 +324,10 @@ export function buildPropertiesView({ node, res, project, section, reference, si
   const typeTab = TYPE_LABELS[node.type] || "Elemento";
   const element = elementSection(node, project, descendants);
   const behavior = behaviorSection(node);
-  if (node.type === "text" || node.type === "button") {
+  if (node.type === "text" || node.type === "button" || node.type === "checkbox" || node.type === "radio") {
     groups["Texto"] = textSection(node, project);
     groups["Elemento"] = element + behavior;
+    if (node.type !== "text") groups["Estados"] = statesSection(node, stateEdit, previewState);
   } else if (node.type === "icon") {
     groups[typeTab] = element + iconTypographySection(node) + behavior;
   } else {

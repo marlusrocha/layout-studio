@@ -2,18 +2,18 @@ import {
   LOGICAL_WIDTH, LOGICAL_HEIGHT, STORAGE_KEY, BACKUP_KEY, ANCHORS, clamp,
   normalizeColor, normalizeFamily, defaultProject, defaultTheme, makeNode, normalizeProject,
   isLegacySchema, anchorFrom, WEIGHTS, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
-  applyTypographyStyle, typographyStyle
-} from "./js/model.js?v=36";
-import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=36";
-import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=36";
-import { ICON_PATHS, icon } from "./js/icons.js?v=36";
-import { buildPropertiesView } from "./js/props-view.js?v=36";
-import { buildThemeView } from "./js/theme-view.js?v=36";
-import { createColorPicker } from "./js/color-picker.js?v=36";
-import { parseColor, rgbaToHex } from "./js/color.js?v=36";
-import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=36";
-import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=36";
-import { registerPwa } from "./js/pwa.js?v=36";
+  applyTypographyStyle, typographyStyle, STATE_KEYS, STATE_LABELS
+} from "./js/model.js?v=37";
+import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=37";
+import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=37";
+import { ICON_PATHS, icon } from "./js/icons.js?v=37";
+import { buildPropertiesView } from "./js/props-view.js?v=37";
+import { buildThemeView } from "./js/theme-view.js?v=37";
+import { createColorPicker } from "./js/color-picker.js?v=37";
+import { parseColor, rgbaToHex } from "./js/color.js?v=37";
+import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=37";
+import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=37";
+import { registerPwa } from "./js/pwa.js?v=37";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -67,6 +67,8 @@ const state = {
   zoom: 1,
   fitScale: 1,
   scale: 1,
+  previewState: null,
+  stateEdit: "focused",
   history: [],
   future: [],
   toastTimer: null,
@@ -213,6 +215,8 @@ function renderStage() {
     project: state.project,
     resolved: state.resolved,
     selectedId: state.selectedId,
+    previewState: state.previewState,
+    previewNodeId: state.selectedId,
     preview: document.body.classList.contains("preview"),
     childrenOf,
     onNodePointerDown
@@ -229,8 +233,9 @@ function updateSelectionSummary() {
     const y = Math.round(res.anchorRelY);
     const right = Math.round(res.parentContent.w - res.anchorRelX);
     const bottom = Math.round(res.parentContent.h - res.anchorRelY);
+    const preview = state.previewState ? ` · prévia: ${STATE_LABELS[state.previewState]}` : "";
     $("#selectionName").textContent =
-      `${node.name} · ${Math.round(res.w)}×${Math.round(res.h)} · ${String(node.anchor).toUpperCase()} X ${x} Y ${y} · →${right} ↓${bottom}`;
+      `${node.name} · ${Math.round(res.w)}×${Math.round(res.h)} · ${String(node.anchor).toUpperCase()} X ${x} Y ${y} · →${right} ↓${bottom}${preview}`;
   }
   $("#deleteBtn").disabled = !node;
   $("#duplicateBtn").disabled = !node;
@@ -277,7 +282,8 @@ function renderProperties() {
   const view = buildPropertiesView({
     node, res, project: state.project, section: state.section,
     reference: state.reference, siblings, parentName: parent?.name || "Pai",
-    descendants: descendantIds(node.id)
+    descendants: descendantIds(node.id),
+    stateEdit: state.stateEdit, previewState: state.previewState
   });
   state.section = view.section;
   propertiesContent.innerHTML = view.html;
@@ -358,6 +364,7 @@ function setPanel(name) {
 function setSelected(id) {
   state.selectedId = id ?? null;
   state.liveEditPath = null;
+  state.previewState = null;
   setPanelState("properties");
   renderStage();
   updateSelectionSummary();
@@ -390,6 +397,26 @@ function colorFromInput(input, path) {
   const current = normalizeColor(getPath(path), "#000000ff");
   return normalizeColor(`${input.value}${current.slice(7)}`, current);
 }
+function stateBaseValue(path, node) {
+  if (!node || !String(path).startsWith("states.")) return null;
+  const parts = String(path).split(".");
+  if (parts.length < 3) return null;
+  const st = node.style || {};
+  if (parts[2] === "border") {
+    if (parts[3] === "width") return Number(st.border?.width) || 0;
+    if (parts[3] === "color") return st.border?.color || "#ffffffff";
+    return null;
+  }
+  switch (parts[2]) {
+    case "background": return st.background;
+    case "color": return st.color;
+    case "opacity": return Number(st.opacity) ?? 100;
+    case "scale": return 1;
+    case "shadow": return Number(st.effects?.shadow?.blur) || 0;
+    case "radius": return Number(st.radius) || 0;
+    default: return null;
+  }
+}
 function setPathValue(path, rawValue, { props = false, layers = false, saveNow = true } = {}) {
   if (path.startsWith("canvas.")) {
     const key = path.slice(7);
@@ -409,6 +436,65 @@ function setPathValue(path, rawValue, { props = false, layers = false, saveNow =
   if (!node) return;
   const st = node.style;
   let ok = true;
+
+  // ---------- estados e efeitos (Etapa 3) ----------
+  if (path === "transition") {
+    const n = rawValue == null || rawValue === "" ? 0 : clampTo(rawValue, 0, 5000, 0);
+    if (n == null) return;
+    if (n > 0) node.transition = n; else delete node.transition;
+    applyMutation({ props, layers, saveNow });
+    return;
+  }
+  if (path === "props.group") {
+    node.props.group = String(rawValue ?? "");
+    applyMutation({ props, layers, saveNow });
+    return;
+  }
+  if (path === "props.checked") {
+    node.props.checked = Boolean(rawValue);
+    applyMutation({ props, layers, saveNow });
+    return;
+  }
+  if (path.startsWith("states.")) {
+    const parts = path.split(".");
+    if (parts.length < 3 || !STATE_KEYS.includes(parts[1])) return;
+    const key = parts[1];
+    const field = parts[2];
+    if (!node.states || typeof node.states !== "object") node.states = {};
+    if (!node.states[key] || typeof node.states[key] !== "object") node.states[key] = {};
+    const target = node.states[key];
+    const base = node.style;
+    const setNum = (targetField, value, min, max, digits = 2) => {
+      const n = clampTo(value, min, max, digits);
+      if (n == null) return false;
+      target[targetField] = n;
+      return true;
+    };
+    switch (field) {
+      case "background": target.background = normalizeColor(rawValue, base.background); break;
+      case "color": target.color = normalizeColor(rawValue, base.color); break;
+      case "opacity": ok = setNum("opacity", rawValue, 0, 100, 2); break;
+      case "scale": ok = setNum("scale", rawValue, 0.5, 2, 3); break;
+      case "shadow": ok = setNum("shadow", rawValue, 0, 100, 0); break;
+      case "radius": ok = setNum("radius", rawValue, 0, 999, 2); break;
+      case "border": {
+        if (parts.length < 4) return;
+        if (parts[3] === "width") ok = setNum("width", rawValue, 0, 100, 0);
+        else if (parts[3] === "color") {
+          if (!target.border || typeof target.border !== "object") target.border = {};
+          target.border.color = normalizeColor(rawValue, base.border?.color || "#ffffffff");
+        } else return;
+        break;
+      }
+      default: return;
+    }
+    if (!ok) return;
+    if (!Object.keys(target).length) delete node.states[key];
+    if (!Object.keys(node.states).length) delete node.states;
+    applyMutation({ props, layers, saveNow });
+    return;
+  }
+
   switch (path) {
     case "name": node.name = String(rawValue ?? ""); break;
     case "textStyle": {
@@ -442,6 +528,22 @@ function setPathValue(path, rawValue, { props = false, layers = false, saveNow =
     case "style.border.width": { const n = clampTo(rawValue, 0, 100, 2); if (n == null) ok = false; else st.border.width = n; break; }
     case "style.padding": { const n = clampTo(rawValue, 0, 500, 2); if (n == null) ok = false; else st.padding = n; break; }
     case "style.margin": { const n = clampTo(rawValue, 0, 500, 2); if (n == null) ok = false; else st.margin = n; break; }
+    case "style.effects.shadow.blur": {
+      const n = clampTo(rawValue, 0, 100, 2);
+      if (n == null) ok = false;
+      else {
+        if (!st.effects || typeof st.effects !== "object") st.effects = {};
+        if (!st.effects.shadow || typeof st.effects.shadow !== "object") st.effects.shadow = { ...defaultStyle().effects.shadow };
+        st.effects.shadow.blur = n;
+      }
+      break;
+    }
+    case "style.effects.shadow.color": {
+      if (!st.effects || typeof st.effects !== "object") st.effects = {};
+      if (!st.effects.shadow || typeof st.effects.shadow !== "object") st.effects.shadow = { ...defaultStyle().effects.shadow };
+      st.effects.shadow.color = normalizeColor(rawValue, st.effects.shadow.color || "#00000066");
+      break;
+    }
     case "style.font.size": { const n = clampTo(rawValue, 8, 480, 2); if (n == null) ok = false; else st.font.size = n; break; }
     case "style.text.leading": { const n = clampTo(rawValue, 0.5, 4, 3); if (n == null) ok = false; else st.text.leading = n; break; }
     case "style.text.tracking": { const n = clampTo(rawValue, -20, 100, 2); if (n == null) ok = false; else st.text.tracking = n; break; }
@@ -539,8 +641,8 @@ function setThemePathValue(path, rawValue) {
 
 function applyThemeStyle(key) {
   const node = selectedNode();
-  if (!node || (node.type !== "text" && node.type !== "button")) {
-    toast("Selecione um texto ou botão para aplicar o estilo");
+  if (!node || !["text", "button", "checkbox", "radio"].includes(node.type)) {
+    toast("Selecione um texto, botão, checkbox ou radio para aplicar o estilo");
     return;
   }
   if (!typographyStyle(state.project.theme, key)) return;
@@ -552,16 +654,30 @@ function applyThemeStyle(key) {
 }
 
 function openColorTarget(path) {
-  const current = path.startsWith("canvas.") ? state.project.canvas[path.slice(7)] : getPath(path);
+  const node = selectedNode();
+  let current = path.startsWith("canvas.") ? state.project.canvas[path.slice(7)] : getPath(path);
+  let title = "Cor";
   const titles = {
     "canvas.background": "Fundo da tela",
     "style.background": "Fundo do elemento",
     "style.color": "Cor do texto/ícone",
-    "style.border.color": "Cor da borda"
+    "style.border.color": "Cor da borda",
+    "style.effects.shadow.color": "Cor da sombra"
   };
+  if (path.startsWith("states.")) {
+    const parts = path.split(".");
+    const key = parts[1];
+    const field = parts[3] || parts[2];
+    const stateLabel = STATE_KEYS.includes(key) ? STATE_LABELS[key] : "";
+    const fieldLabel = field === "background" ? "Fundo" : field === "color" ? "Cor do texto" : field === "shadow.color" ? "Cor da borda" : "Cor";
+    title = `${stateLabel} · ${fieldLabel}`;
+    if (current == null) current = stateBaseValue(path, node);
+  } else if (titles[path]) {
+    title = titles[path];
+  }
   colorPicker.open({
     value: normalizeColor(current, "#000000ff"),
-    title: titles[path] || "Cor",
+    title,
     onApply: hex => {
       pushHistory();
       setPathValue(path, hex, { props: true });
@@ -708,6 +824,64 @@ function reparentSelected(parentId) {
   state.project = normalizeProject(state.project);
   applyMutation({ props: true, layers: true });
 }
+function stateOverridePath(path) {
+  const parts = String(path).split(".");
+  if (parts.length < 3 || parts[0] !== "states") return null;
+  return parts;
+}
+function clearStateOverride(path) {
+  const parts = stateOverridePath(path);
+  const node = selectedNode();
+  if (!parts || !node?.states) return;
+  const key = parts[1];
+  const state = node.states[key];
+  if (!state) return;
+  if (parts[2] === "border" && parts[3]) {
+    if (state.border && typeof state.border === "object") delete state.border[parts[3]];
+    if (state.border && !Object.keys(state.border).length) delete state.border;
+  } else {
+    delete state[parts[2]];
+  }
+  if (!Object.keys(state).length) delete node.states[key];
+  if (!Object.keys(node.states).length) delete node.states;
+}
+function setPreviewState(key) {
+  state.previewState = STATE_KEYS.includes(key) && key !== "normal" ? key : null;
+  renderStage();
+  updateSelectionSummary();
+  if (state.activePanel === "properties") renderProperties();
+}
+function setStateEdit(key) {
+  if (!STATE_KEYS.includes(key)) return;
+  state.stateEdit = key;
+  if (state.activePanel === "properties") renderProperties();
+}
+function clearState(key) {
+  const node = selectedNode();
+  if (!node?.states?.[key]) return;
+  pushHistory();
+  delete node.states[key];
+  if (!Object.keys(node.states).length) delete node.states;
+  applyMutation({ props: true });
+  toast(`${STATE_LABELS[key]} voltou aos padrões`);
+}
+function clearAllStates() {
+  const node = selectedNode();
+  if (!node?.states) return;
+  pushHistory();
+  delete node.states;
+  applyMutation({ props: true });
+  toast("Estados limpos");
+}
+function toggleChecked() {
+  const node = selectedNode();
+  if (!node || (node.type !== "checkbox" && node.type !== "radio")) return;
+  pushHistory();
+  node.props.checked = !Boolean(node.props.checked);
+  applyMutation({ props: true, layers: true });
+  toast(node.props.checked ? "Marcado" : "Desmarcado");
+}
+
 function addNode(type) {
   const selected = selectedNode();
   const parentId = type !== "player" && selected?.type === "container" ? selected.id : null;
@@ -857,7 +1031,14 @@ function applyStep(button) {
   if (!config) return false;
   const { path, delta, min, max } = config;
   if (!selectedNode() && !path.startsWith("canvas.")) return false;
-  const current = Number(getPath(path));
+  let current = getPath(path);
+  // Campo de estado ainda sem sobrescrita: ativa com o padrão do elemento antes do passo.
+  if (path.startsWith("states.") && current == null) {
+    const base = stateBaseValue(path, selectedNode());
+    if (base == null) return false;
+    setPathValue(path, base, { saveNow: false });
+    current = base;
+  }
   const base = Number.isFinite(current) ? current : 0;
   const next = Math.round(clamp(base + delta, min, max) * 1000) / 1000;
   if (Math.abs(next - base) < 0.0001) return false;
@@ -954,11 +1135,24 @@ propertiesContent.addEventListener("click", event => {
   if (tab) { state.section = tab.dataset.section; renderProperties(); return; }
   const colorButton = event.target.closest("[data-color-path]");
   if (colorButton) { openColorTarget(colorButton.dataset.colorPath); return; }
+  const previewChip = event.target.closest("[data-preview-state]");
+  if (previewChip) { setPreviewState(previewChip.dataset.previewState); return; }
+  const editChip = event.target.closest("[data-edit-state]");
+  if (editChip) { setStateEdit(editChip.dataset.editState); return; }
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
   const node = selectedNode();
   if (!node) return;
+  if (action.startsWith("state-clear-state:")) { clearState(action.slice(18)); return; }
+  if (action === "state-clear-all") { clearAllStates(); return; }
+  if (action.startsWith("state-clear:")) {
+    pushHistory();
+    clearStateOverride(action.slice(12));
+    applyMutation({ props: true });
+    return;
+  }
+  if (action === "toggle-checked") { toggleChecked(); return; }
   if (action === "theme:edit") {
     state.themeStyle = node.textStyle && TEXT_STYLE_KEYS.includes(node.textStyle) ? node.textStyle : "h1";
     setPanel("theme");
