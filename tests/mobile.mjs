@@ -164,11 +164,13 @@ function exercise() {
       const padY = parseFloat(cs.paddingTop) || 0;
       const w = parseFloat(el.style.width) || el.offsetWidth;
       const h = parseFloat(el.style.height) || el.offsetHeight;
+      // A origem (0) no estilo do filho é a borda interna (padding-box) do pai;
+      // a largura do nó-pai é border-box, então descontamos as duas bordas.
       return {
         left: padX,
         top: padY,
-        right: w - borderX - padX,
-        bottom: h - borderY - padY,
+        right: w - 2 * borderX - padX,
+        bottom: h - 2 * borderY - padY,
         width: w - 2 * (borderX + padX),
         height: h - 2 * (borderY + padY)
       };
