@@ -3,16 +3,16 @@ import {
   normalizeColor, normalizeFamily, defaultProject, defaultTheme, makeNode, normalizeProject,
   isLegacySchema, anchorFrom, WEIGHTS, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
   applyTypographyStyle, typographyStyle
-} from "./js/model.js";
-import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js";
-import { createDomMeasurer, ensureFonts } from "./js/measure.js";
-import { ICON_PATHS, icon } from "./js/icons.js";
-import { buildPropertiesView } from "./js/props-view.js";
-import { buildThemeView } from "./js/theme-view.js";
-import { createColorPicker } from "./js/color-picker.js";
-import { parseColor, rgbaToHex } from "./js/color.js";
-import { renderStageView, renderOverlayView } from "./js/stage-view.js";
-import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js";
+} from "./js/model.js?v=35";
+import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=35";
+import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=35";
+import { ICON_PATHS, icon } from "./js/icons.js?v=35";
+import { buildPropertiesView } from "./js/props-view.js?v=35";
+import { buildThemeView } from "./js/theme-view.js?v=35";
+import { createColorPicker } from "./js/color-picker.js?v=35";
+import { parseColor, rgbaToHex } from "./js/color.js?v=35";
+import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=35";
+import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=35";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];

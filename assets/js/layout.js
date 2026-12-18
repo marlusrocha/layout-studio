@@ -1,6 +1,6 @@
 // Motor de layout puro (sem DOM). Recebe o projeto e um medidor de texto.
 // Resolve caixas em coordenadas lógicas de canvas 1920x1080.
-import { ANCHORS, LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js";
+import { ANCHORS, LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js?v=35";
 
 const TEXT_TYPES = new Set(["text", "button"]);
 const MIN_FONT_SIZE = 8;
