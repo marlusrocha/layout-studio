@@ -53,11 +53,11 @@ const checks = [
   ["vínculo de estilo no nó", app.includes('case "textStyle"') && propsView.includes('data-path="textStyle"') && propsView.includes("textStyleOverrides")],
   ["paleta editável e recentes", themeView.includes("palette-editor") && app.includes("palette-add") && app.includes("palette-reset") && app.includes("layout-studio-v3-recent-colors")],
   ["seletor de cor circular", html.includes('id="colorPicker"') && html.includes('id="colorWheel"') && html.includes('id="colorInput"') && colorPicker.includes("export function createColorPicker") && colorPicker.includes("parseColor") && app.includes("openColorTarget")],
-  ["cores aceitam CSS amplo", model.includes('from "./color.js"') && color.includes("NAMED_COLORS") && color.includes("parseHslFunction") && color.includes("parseRgbFunction")],
+  ["cores aceitam CSS amplo", /from "\.\/color\.js(\?v=\d+)?"/.test(model) && color.includes("NAMED_COLORS") && color.includes("parseHslFunction") && color.includes("parseRgbFunction")],
   ["alinhamento compacto por posição", propsView.includes("align-btn") && propsView.includes("align-row") && propsView.includes("ALIGN_ICON") && css.includes(".align-btn") && ["align_left", "align_h_center", "align_right", "align_top", "align_v_center", "align_bottom"].every(name => icons.includes(`"${name}"`))],
   ["passos por clique e por toque", app.includes("function stepClick") && app.includes("function commitStep") && app.includes("function stepConfig") && css.includes("user-select:none")],
   ["CI cobre os novos módulos", ["color", "color-picker", "theme-view"].every(f => workflow.includes(f))],
-  ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html)],
+  ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html) && [app, layout, model, stageView, propsView, themeView, colorPicker].every(src => !/from "\.\/[^"]+\.js"/.test(src))],
   ["guias não cobrem a seleção", stageView.includes("placeLabel") && stageView.includes("fits(") && !stageView.includes("resize-handle") && !css.includes(".resize-handle")]
 ];
 

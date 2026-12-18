@@ -271,6 +271,12 @@ sobreposição de seleção na mesma etapa (ver abaixo).
 - `index.html` passou de `?v=32` para `?v=33` em `assets/app.js` e `assets/styles.css`. Justificativa exigida por `AGENTS.md`: os arquivos mudaram de conteúdo nesta etapa e o navegador poderia servir versão antiga (já houve regressão de cache no legado); sem service worker, a única invalidação é a query string.
 - No ajuste de sobreposição, `index.html` passou para `?v=34` pelo mesmo motivo: `assets/app.js`,
   `assets/styles.css` e `assets/js/stage-view.js` mudaram de conteúdo.
+- Depois de publicado, o celular ainda exibiu a versão antiga (índice preso no cache de ~10 min do
+  GitHub Pages e módulos ESM importados sem query string). `index.html` foi para `?v=35`, **todos**
+  os imports relativos (`assets/app.js` e `assets/js/*.js`) passaram a levar `?v=35` e o smoke test
+  falha se algum import relativo ficar sem query. A marca no topo mostra `v3.1.2` para confirmar a
+  versão carregada; para forçar a troca do HTML em cache, abrir a página com `?v=35` ou atualizar
+  após o cache expirar.
 
 ### Validação local
 - `for f in assets/app.js assets/js/*.js tests/*.mjs; do node --check "$f"; done`: OK.
