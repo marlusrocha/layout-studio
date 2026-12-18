@@ -64,7 +64,10 @@ const checks = [
   ["estados normalizados no modelo", model.includes("export const STATE_KEYS") && model.includes("export function normalizeStates") && model.includes("export function normalizeTransition") && model.includes('"focused"') && model.includes('"disabled"')],
   ["aba Estados no inspetor", propsView.includes("state-field") && propsView.includes("data-preview-state") && propsView.includes("data-edit-state") && propsView.includes('stepper("Transição (ms)", "transition"') && app.includes("setPreviewState") && app.includes("clearStateOverride")],
   ["efeitos de sombra e escala no palco", stageView.includes("effectiveStyle") && stageView.includes("boxShadow") && stageView.includes("scale(") && stageView.includes("node-control") && app.includes("style.effects.shadow") && model.includes("effects")],
-  ["estado simulado não altera o JSON", app.includes("previewState") && propsView.includes("previewState = null")]
+  ["estado simulado não altera o JSON", app.includes("previewState") && propsView.includes("previewState = null")],
+  ["barra de abas acima do painel (nunca coberta)", html.indexOf('class="bottom-nav"') > html.indexOf('id="selectionBar"') && html.indexOf('class="bottom-nav"') < html.indexOf('id="inspector"')],
+  ["controles compactos", css.includes("min-height:34px") && css.includes("repeat(4,minmax(0,1fr))") && !css.includes("min-height:40px;padding:8px") && !css.includes("min-height:48px")],
+  ["conteúdo sempre dentro da caixa", css.includes(".color-hex{flex:1;min-width:0") && !css.includes("top:-5px;right:-5px") && !css.includes("top:-6px;right:-6px") && css.includes(".resolved-chip{display:flex;align-items:center;justify-content:center;min-height:30px;min-width:0")]
 ];
 
 const failed = checks.filter(([, ok]) => !ok);

@@ -406,6 +406,37 @@ de notificação (status bar) e a barra de navegação do celular têm de ficar 
   do WebAPK (pode levar horas). Para refletir na hora, **remover o atalho instalado e reinstalar**,
   ou abrir no Chrome normal.
 
+## Reformulação do layout mobile — v3.1.8 (cache `?v=41`)
+Estado: publicado. Pedido do usuário: refazer o layout seguindo as melhores práticas do projeto —
+controles compactos (botões grandes demais para o conteúdo), nada de conteúdo fora da caixa e a
+navegação do editor sempre visível (no navegador interno do OpenCode a barra do navegador cobria a
+barra de abas do editor).
+
+- **Navegação acima do painel**: a barra de abas (`Inserir/Editar/Tema/Camadas/Projeto`) saiu do
+  fim do `#app` e passou para dentro de `.main`, entre a barra de seleção e o inspetor
+  (`index.html`). Assim ela fica **sempre visível**, independente de a barra do navegador cobrir o
+  rodapé da página (o navegador interno do OpenCode desenha a barra sobre a área da webview). No
+  desktop continua flutuando no canto inferior esquerdo (`.bottom-nav{position:absolute}`).
+- **Espaço para o rodapé do navegador**: `.inspector` ganhou `padding-bottom: calc(56px +
+  env(safe-area-inset-bottom))`, para o último item do painel sair de trás da barra do navegador ao
+  rolar.
+- **Controles compactos** (alturas menores, proporcionais ao conteúdo): botão padrão **40→34px** (fonte 12px),
+  inputs/selects **40→34px** (fonte 13px), botões de ícone **36→32px**, barra de seleção
+  **40→34px** (ações 30px), barra de ferramentas **34→30px**, zoom 34→30px, catálogo em **4
+  colunas** com 46px e ícone 20px, abas do inspetor 36→30px, chips 32→28px, steppers 36→30px,
+  campos Mín/Máx 32→28px, grade de âncora 32×27→28×24px, botões de alinhar 38→34px, tipografia
+  52→44px, camadas 38→32px, projeto 48→40px, abas principais 44→40px (ícone 19px).
+- **Conteúdo dentro da caixa**: `.color-hex` ganhou `flex:1;min-width:0` (o hex não estoura o botão
+  de cor), `.color-control{overflow:hidden}`, `.style-row button` com ellipsis, `.resolved-chip`
+  com `min-width:0`/ellipsis, e os botões flutuantes `×` (limpar estado e remover cor da paleta)
+  passaram a ficar **dentro** da própria caixa (`top/right:2px` em vez de offsets negativos).
+- `tests/smoke.mjs`: novas verificações — barra de abas antes do inspetor no HTML, controles
+  compactos (sem altura 40/48px de controle) e ausência de offsets negativos.
+- Marca `v3.1.8`, cache `?v=41` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`.
+- Observação: a geração de imagens/mockups por IA está indisponível neste ambiente (credencial do
+  provedor de imagens); a validação da proposta foi feita por análise do CSS/DOM e conferida no
+  aparelho pelo usuário.
+
 ## Ajustes de layout mobile — v3.1.7 (cache `?v=40`)
 Estado: publicado. Revisão de layout pedida pelo usuário (botões grandes demais, conteúdo fora da
 caixa, símbolo do radio estranho e "salto" ao abrir a página).
