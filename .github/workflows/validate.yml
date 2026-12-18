@@ -25,12 +25,15 @@ jobs:
 
       - name: JavaScript syntax
         run: |
-          for file in assets/app.js assets/js/*.js tests/*.mjs; do
+          for file in assets/app.js assets/js/*.js sw.js tests/*.mjs; do
             node --check "$file"
           done
 
       - name: Layout unit tests
         run: node tests/layout.test.mjs
+
+      - name: PWA tests
+        run: node tests/pwa.test.mjs
 
       - name: Smoke tests
         run: node tests/smoke.mjs
@@ -49,11 +52,19 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8080/assets/styles.css >/dev/null
           curl --fail --silent http://127.0.0.1:8080/assets/app.js >/dev/null
-          for module in model layout measure icons format stage-view props-view color color-picker theme-view; do
+          curl --fail --silent http://127.0.0.1:8080/manifest.webmanifest >/tmp/manifest.webmanifest
+          curl --fail --silent http://127.0.0.1:8080/sw.js >/tmp/sw.js
+          for module in model layout measure icons format stage-view props-view color color-picker theme-view pwa; do
             curl --fail --silent "http://127.0.0.1:8080/assets/js/$module.js" >/dev/null
           done
           for font in roboto roboto-condensed montserrat inter; do
             curl --fail --silent "http://127.0.0.1:8080/assets/fonts/$font.woff2" >/dev/null
           done
+          for icon in icon-192 icon-512 maskable-512 apple-touch-icon; do
+            curl --fail --silent "http://127.0.0.1:8080/assets/icons/$icon.png" >/dev/null
+          done
           grep -q "<title>Layout Studio 3.1</title>" /tmp/index.html
+          grep -q 'rel="manifest"' /tmp/index.html
+          grep -q '"display": "standalone"' /tmp/manifest.webmanifest
+          grep -q 'addEventListener("fetch"' /tmp/sw.js
           ! grep -q 'id="rulers"' /tmp/index.html

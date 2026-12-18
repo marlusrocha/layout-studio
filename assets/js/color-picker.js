@@ -1,5 +1,5 @@
 // Seletor de cor circular: roda matiz/saturação, luminosidade, alfa, entrada CSS validada e paletas.
-import { parseColor, rgbaToHex, rgbToHsl, hslToRgb, colorToCss } from "./color.js?v=35";
+import { parseColor, rgbaToHex, rgbToHsl, hslToRgb, colorToCss } from "./color.js?v=36";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const safeHex = value => {

@@ -19,7 +19,16 @@ a Etapa 1 (PR #2):
 - aba **Alinhar** compacta: referência em uma linha e seis posições separadas (Horizontal/Vertical)
   com ícone, além da grade 3×3 de âncora com as nove posições destacadas;
 - palco limpo ao selecionar: sem o círculo azul de redimensionar (tamanho pelos campos de
-  Medidas) e rótulos `X`/`Y` das cotas sempre fora da caixa selecionada, com guias mais discretas.
+  Medidas) e rótulos `X`/`Y` das cotas sempre fora da caixa selecionada, com guias mais discretas;
+- **PWA instalável**: `manifest.webmanifest`, ícones próprios e `sw.js` com rede primeiro e cache
+  versionado como reserva offline; instalado pelo Chrome, abre em tela cheia (app) ao tocar no link.
+
+### Instalar como app no Android
+1. Abra https://marlusrocha.github.io/layout-studio/ no Chrome.
+2. Menu do Chrome → **Instalar app** (ou **Adicionar à tela inicial**).
+3. O app instalado abre sem a barra do navegador; links dentro de
+   `https://marlusrocha.github.io/layout-studio/` podem abrir direto no app (se não abrirem, ative
+   "Abrir links compatíveis" nas informações do app).
 
 A **Etapa 1 da v3.1** (PR #2) trouxe:
 
@@ -49,7 +58,8 @@ Documentos:
 - [`AGENTS.md`](AGENTS.md) — regras de manutenção.
 
 ## Executar
-É um site estático (sem build e sem service worker). Abra `index.html` por um servidor HTTP.
+É um site estático (sem build) com PWA (`manifest.webmanifest` + `sw.js`). Para instalar/testar o
+service worker use HTTPS ou `localhost`; abra `index.html` por um servidor HTTP.
 
 ```bash
 python3 -m http.server 8080
@@ -59,8 +69,9 @@ Acesse `http://localhost:8080`.
 
 ## Validação
 ```bash
-for f in assets/app.js assets/js/*.js tests/*.mjs; do node --check "$f"; done
+for f in assets/app.js assets/js/*.js sw.js tests/*.mjs; do node --check "$f"; done
 node tests/layout.test.mjs
+node tests/pwa.test.mjs
 node tests/smoke.mjs
 ```
 
