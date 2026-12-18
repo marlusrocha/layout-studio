@@ -294,7 +294,9 @@ sobreposição de seleção na mesma etapa (ver abaixo).
   e só usa o cache como fallback offline (navegação cai para `index.html`).
 - `assets/js/pwa.js`: registra `./sw.js` com `updateViaCache: "none"`, chama `reg.update()` e recarrega uma
   vez em `controllerchange` quando já havia um controller (evita módulos antigos em memória na atualização).
-- `index.html` anuncia o manifesto, favicon/apple-touch-icon e `mobile-web-app-capable`; mostra `v3.1.3`.
+- `index.html` anuncia o manifesto e favicon/apple-touch-icon (as metas `mobile-web-app-capable`/
+  `apple-mobile-web-app-capable` foram removidas na v3.1.6 para nenhum navegador abrir em tela
+  cheia); mostra `v3.1.3`.
 - Versão única `?v=36` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`. `tests/pwa.test.mjs`
   valida manifesto, dimensões reais dos PNGs, existência dos arquivos do `CORE`, estratégia do SW e
   consistência de versão; o CI executa o teste e o HTTP smoke baixa manifesto, SW, `pwa.js` e ícones.
@@ -379,16 +381,27 @@ Estado: publicada em `main` (PR #7, marca `v3.1.4`, cache `?v=37`; depois ajusta
 - Etapas 4–7 da v3.1 (componentes/listas, mídia, app Android TV + fixtures, sincronização)
   permanecem pendentes.
 
-## Ajuste de exibição mobile — v3.1.5 (cache `?v=38`)
+## Ajuste de exibição mobile — v3.1.5/v3.1.6 (cache `?v=38`/`?v=39`)
 Estado: publicado. Pedido do usuário: o editor **não deve ocupar todo o espaço vertical**; a barra
 de notificação (status bar) e a barra de navegação do celular têm de ficar visíveis.
 
 - `manifest.webmanifest`: removido `display_override: ["fullscreen","standalone"]`; permanece só
-  `display: "standalone"` (janela própria, com as barras do sistema visíveis). A prévia em
-  paisagem continua usando Fullscreen API (modo prévia, não o editor).
+  `display: "standalone"` (janela própria, com as barras do sistema visíveis).
+- **v3.1.6**: a prévia **não** usa mais Fullscreen API (`requestFullscreen`/`exitFullscreen`
+  removidos de `enterPreview`/`exitPreview`, listener `fullscreenchange` retirado) — o editor nunca
+  entra em tela cheia, nem na prévia em paisagem; e as metas legadas `mobile-web-app-capable` e
+  `apple-mobile-web-app-capable` foram removidas de `index.html` para nenhum navegador abrir em
+  tela cheia no modo legado.
 - `assets/styles.css`: `--safe-top: env(safe-area-inset-top)`; `#app` ganha
   `padding-top: var(--safe-top)` e laterais `safe-area-inset-*`, com fundo `var(--bg)`; `.toast` e
   `.preview-exit` deslocam por `--safe-top`; `.bottom-nav` já reservava `--safe-bottom`
-  (`max(8px, env(safe-area-inset-bottom))`); no modo prévia `#app` zera o padding.
+  (`max(8px, env(safe-area-inset-bottom))`); no modo prévia `#app` zera o padding. Em
+  `display-mode: standalone|minimal-ui|fullscreen` há um piso de `--safe-top:22px` e
+  `--safe-bottom:14px` para o caso de `env()` retornar 0 e as barras ficarem sobrepostas.
 - `tests/pwa.test.mjs`: exige `display: "standalone"` e nenhum `fullscreen` em `display_override`.
-- Marca `v3.1.5`, cache `?v=38` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`.
+- `tests/smoke.mjs`: prévia verifica a ausência de `requestFullscreen`/`fullscreenchange`.
+- Marca `v3.1.6`, cache `?v=39` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`.
+- Observação de instalação: um app instalado **antes** da v3.1.5 guarda o manifesto antigo
+  (fullscreen) no WebAPK do Chrome; o Android só troca o modo de exibição na primeira atualização
+  do WebAPK (pode levar horas). Para refletir na hora, **remover o atalho instalado e reinstalar**,
+  ou abrir no Chrome normal.

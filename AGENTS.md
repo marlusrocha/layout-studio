@@ -55,6 +55,7 @@ conferir que o link informado é o mesmo publicado em `main`/GitHub Pages.
 - Prioridade para celular.
 - O editor não ocupa todo o espaço vertical: barra de notificação e navegação do celular visíveis
   (`manifest` em `standalone`, sem `fullscreen`; `#app` respeita `env(safe-area-inset-*)`).
+- Prévia em paisagem e retorno ao editor em retrato; a prévia **não** usa Fullscreen API.
 - Controles compactos.
 - Botões − / valor / + devem aceitar toque contínuo e também responder a `click` (toque, mouse e
   teclado), sem depender só de `pointerdown`; um toque nunca pode aplicar dois passos.
@@ -69,7 +70,6 @@ conferir que o link informado é o mesmo publicado em `main`/GitHub Pages.
 - Tipografia por estilos (Título 1–6, Corpo, Legenda) é o caminho principal; tamanho avulso é opção secundária.
 - Paleta de cores: roda circular pequena, campo hex/nome validado e padrões editáveis.
 - Aba Alinhar: referência em uma linha e seis posições separadas (Horizontal/Vertical) com ícone; a grade 3×3 de âncora destaca a posição ativa.
-- Prévia em paisagem e retorno ao editor em retrato; sair do fullscreen deve sair da prévia.
 
 ## Compatibilidade
 Alvos primários:
@@ -79,8 +79,9 @@ Alvos primários:
 - Futuro exibidor Android TV/TV Stick pela rede local.
 
 ## Cache/PWA
-O editor é instalável como PWA (`manifest.webmanifest` + `sw.js` com escopo `./`), aberto em tela cheia
-pelo app instalado do Chrome. O legado teve regressões de cache/versões antigas persistentes; por
+O editor é instalável como PWA (`manifest.webmanifest` + `sw.js` com escopo `./`), aberto em janela
+própria (standalone) pelo app instalado do Chrome, **sem fullscreen**: barra de status e navegação do
+sistema permanecem visíveis. O legado teve regressões de cache/versões antigas persistentes; por
 isso o service worker **não** usa cache-first:
 - `sw.js` usa rede primeiro com `cache: "no-store"` e cache versionado como reserva offline;
 - o cache é versionado por `VERSION`/`?v=` e caches antigos são apagados no `activate`;

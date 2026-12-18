@@ -1,7 +1,7 @@
 // Modelos HTML do painel Tema: tipografia Título 1–6/Corpo/Legenda e paleta editável.
-import { TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, typographyStyle } from "./model.js?v=38";
-import { FONT_OPTIONS, escapeHtml, fmt } from "./format.js?v=38";
-import { fontStack } from "./measure.js?v=38";
+import { TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, typographyStyle } from "./model.js?v=39";
+import { FONT_OPTIONS, escapeHtml, fmt } from "./format.js?v=39";
+import { fontStack } from "./measure.js?v=39";
 
 const WEIGHT_OPTIONS = [["400", "Normal"], ["500", "Médio"], ["600", "Semibold"], ["700", "Negrito"]];
 const TRANSFORM_OPTIONS = [["none", "Original"], ["uppercase", "Maiúsculas"], ["lowercase", "Minúsculas"], ["capitalize", "Iniciais"]];

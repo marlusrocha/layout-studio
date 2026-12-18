@@ -46,7 +46,7 @@ const checks = [
   ["erro de importação preserva projeto", app.includes("Importação falhou")],
   ["PWA instalável", html.includes('rel="manifest"') && fs.existsSync("manifest.webmanifest") && fs.existsSync("sw.js") && app.includes("./js/pwa.js") && fs.existsSync("assets/icons/icon-192.png") && fs.existsSync("assets/icons/icon-512.png")],
   ["layout responsivo", css.includes("@media") && css.includes(".workspace") && html.includes("viewport-fit=cover")],
-  ["prévia com saída por fullscreen", app.includes("fullscreenchange") && app.includes("exitPreview") && html.includes('id="previewExit"')],
+  ["prévia sem Fullscreen API (barras do sistema visíveis)", app.includes("enterPreview") && app.includes("exitPreview") && !app.includes("requestFullscreen") && !app.includes("fullscreenchange") && html.includes('id="previewExit"')],
   ["módulos presentes", ["format.js", "icons.js", "props-view.js", "stage-view.js", "color.js", "color-picker.js", "theme-view.js"].every(f => fs.existsSync(path.join("assets/js", f)))],
   ["app importa módulos", ["model.js", "layout.js", "measure.js", "stage-view.js", "props-view.js", "theme-view.js", "color-picker.js", "color.js"].every(f => app.includes(`./js/${f}`))],
   ["painel de tema na navegação", html.includes('data-panel="theme"') && html.includes('id="themeContent"') && html.includes('data-tab="theme"') && app.includes("renderTheme")],

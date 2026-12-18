@@ -6,13 +6,13 @@ Pipeline: editor → JSON canônico → intermediário (renderizador em runtime)
 ## Acessar
 🌐 **Editor publicado:** https://marlusrocha.github.io/layout-studio/ (instalável como app pelo Chrome)
 
-Versão atual: **v3.1.5** (cache `?v=38`) — inclui Etapa 3 (estados/efeitos, checkbox/radio) e o
-ajuste mobile sem fullscreen (barra de status e navegação do celular visíveis).
+Versão atual: **v3.1.6** (cache `?v=39`) — Etapa 3 (estados/efeitos, checkbox/radio) e editor sem
+fullscreen (barra de status e navegação do celular sempre visíveis).
 
 ## Estado atual
 As **Etapas 1 a 3 da v3.1** estão publicadas em `main` (PRs #2, #3 e #7, com CI verde).
 
-### Etapa 3 da v3.1 — estados e efeitos (publicada, `v3.1.4`/`v3.1.5`, cache `?v=38`):
+### Etapa 3 da v3.1 — estados e efeitos (publicada; ajustes de exibição `v3.1.5`/`v3.1.6`, cache `?v=39`):
 
 - tipos **Checkbox** e **Radio** no catálogo, com `props.checked` (Marcado/Selecionado) e
   `props.group` (agrupar rádios/opções);
@@ -38,7 +38,8 @@ As **Etapas 1 a 3 da v3.1** estão publicadas em `main` (PRs #2, #3 e #7, com CI
 - palco limpo ao selecionar: sem o círculo azul de redimensionar (tamanho pelos campos de
   Medidas) e rótulos `X`/`Y` das cotas sempre fora da caixa selecionada, com guias mais discretas;
 - **PWA instalável**: `manifest.webmanifest`, ícones próprios e `sw.js` com rede primeiro e cache
-  versionado como reserva offline; instalado pelo Chrome, abre em tela cheia (app) ao tocar no link.
+  versionado como reserva offline; instalado pelo Chrome, abre em janela própria do app (standalone),
+  com barra de status e navegação do sistema visíveis.
 
 ### Instalar como app no Android
 1. Abra https://marlusrocha.github.io/layout-studio/ no Chrome.
@@ -60,7 +61,8 @@ A **Etapa 1 da v3.1** (PR #2) trouxe:
   8 px e rolagem na prévia);
 - fontes variáveis locais (`roboto`, `roboto-condensed`, `montserrat`, `inter`) e ícones SVG locais;
 - player sempre na raiz como camada de fundo (`index` 0), ordem entre irmãos por `index` inteiro;
-- prévia limpa sem controles do editor; sair do fullscreen encerra a prévia.
+- prévia limpa sem controles do editor; a prévia **não** usa Fullscreen API, então as barras do
+  sistema (status e navegação) continuam visíveis também na prévia.
 
 O CI do commit `69906bf` (v3) estava vermelho por regressão de `autoW/autoH`; a Etapa 1 substitui
 esse mecanismo pelos modos `wrap`/`match` e corrige os testes.
