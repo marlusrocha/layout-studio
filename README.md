@@ -4,8 +4,8 @@ Editor visual Web mobile-first para criação de layouts Android/TV a partir do 
 Pipeline: editor → JSON canônico → intermediário (renderizador em runtime) → app Android TV.
 
 ## Estado atual
-A **Etapa 2 da v3.1** (tipografia e cores) está na branch `feat/v3.1-etapa2`, sobre a Etapa 1
-publicada em `main` (PR #2, com CI verde):
+A **Etapa 2 da v3.1** (tipografia e cores) está publicada em `main` (PR #3, com CI verde), sobre
+a Etapa 1 (PR #2):
 
 - painel **Tema** com os oito estilos de texto (Título 1–6, Corpo, Legenda): fonte, tamanho, peso,
   entrelinha, entre letras e caixa, com prévia e paleta editável;
@@ -17,7 +17,9 @@ publicada em `main` (PR #2, com CI verde):
 - botões `−`/`+` funcionam por clique, por toque e por toque contínuo (sem depender só de
   `pointerdown`), com `commitStep` gravando e redesenhando ao soltar;
 - aba **Alinhar** compacta: referência em uma linha e seis posições separadas (Horizontal/Vertical)
-  com ícone, além da grade 3×3 de âncora com as nove posições destacadas.
+  com ícone, além da grade 3×3 de âncora com as nove posições destacadas;
+- palco limpo ao selecionar: sem o círculo azul de redimensionar (tamanho pelos campos de
+  Medidas) e rótulos `X`/`Y` das cotas sempre fora da caixa selecionada, com guias mais discretas.
 
 A **Etapa 1 da v3.1** (PR #2) trouxe:
 

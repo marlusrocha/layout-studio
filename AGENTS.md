@@ -51,6 +51,8 @@
 - O modo prévia não deve exibir contornos ou controles do editor.
 - Não reintroduzir a régua fixa: as guias são ancoradas no elemento (9 pontos) e mostram cotas.
 - Guias e controles de seleção devem manter espessura/tamanho na tela em qualquer zoom.
+- Não cobrir o conteúdo selecionado: sem alça circular de redimensionar sobre o palco (tamanho
+  pelos campos de Medidas) e rótulos `X`/`Y` das cotas posicionados fora da caixa selecionada.
 - Textos não podem estourar nem ficar desalinhados; container em `wrap` não pode ter folga indevida.
 - Tipografia por estilos (Título 1–6, Corpo, Legenda) é o caminho principal; tamanho avulso é opção secundária.
 - Paleta de cores: roda circular pequena, campo hex/nome validado e padrões editáveis.

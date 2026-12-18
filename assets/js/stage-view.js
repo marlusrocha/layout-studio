@@ -156,8 +156,12 @@ export function renderStageView(ctx) {
   }
 }
 
+function pillWidth(text) {
+  return Math.max(34, text.length * 6.3 + 12);
+}
+
 function appendPill(svg, cx, cy, text, dim, W, H) {
-  const width = Math.max(34, text.length * 6.3 + 12);
+  const width = pillWidth(text);
   const x = clamp(cx, width / 2 + 3, Math.max(width / 2 + 3, W - width / 2 - 3));
   const y = clamp(cy, 10, Math.max(10, H - 10));
   const rect = svgEl("rect", {
@@ -173,7 +177,7 @@ function appendPill(svg, cx, cy, text, dim, W, H) {
 }
 
 export function renderOverlayView(ctx) {
-  const { guides, selectionOverlay, project, resolved, selectedId, scale, grid, preview, onResizePointerDown } = ctx;
+  const { guides, selectionOverlay, project, resolved, selectedId, scale, grid, preview } = ctx;
   guides.replaceChildren();
   selectionOverlay.replaceChildren();
   if (preview) return;
@@ -216,37 +220,74 @@ export function renderOverlayView(ctx) {
     guides.append(svgEl("line", { x1: ax - tick, y1: pT, x2: ax + tick, y2: pT, class: "guide-cota" }));
     guides.append(svgEl("line", { x1: ax - tick, y1: ay, x2: ax + tick, y2: ay, class: "guide-cota" }));
   }
-  guides.append(svgEl("circle", { cx: ax, cy: ay, r: 3.5, class: "guide-anchor" }));
+  guides.append(svgEl("circle", { cx: ax, cy: ay, r: 2.2, class: "guide-anchor" }));
 
+  // Rótulos das cotas ficam fora da caixa selecionada (e um do outro) para não cobrir o conteúdo.
+  const boxScreen = {
+    l: sx(res.x), t: sx(res.y),
+    r: sx(res.x + res.w), b: sx(res.y + res.h)
+  };
+  const halfH = 8;
+  const gap = 5;
+  const clampX = (cx, width) => clamp(cx, width / 2 + 3, Math.max(width / 2 + 3, W - width / 2 - 3));
+  const clampY = cy => clamp(cy, 11, Math.max(11, H - 11));
+  const placed = [];
+  const fits = (cx, cy, width) => {
+    const l = cx - width / 2, r = cx + width / 2, t = cy - halfH, b = cy + halfH;
+    if (l < 3 || r > W - 3 || t < 3 || b > H - 3) return false;
+    if (r > boxScreen.l - 2 && l < boxScreen.r + 2 && b > boxScreen.t - 2 && t < boxScreen.b + 2) return false;
+    return placed.every(o => r <= o.l - 2 || l >= o.r + 2 || b <= o.t - 2 || t >= o.b + 2);
+  };
+  const placeLabel = (text, candidates) => {
+    const width = pillWidth(text);
+    let pick = candidates.find(([cx, cy]) => fits(cx, cy, width));
+    if (!pick) {
+      const [cx, cy] = candidates[0];
+      pick = [clampX(cx, width), clampY(cy)];
+    }
+    const [cx, cy] = pick;
+    placed.push({ l: cx - width / 2, r: cx + width / 2, t: cy - halfH, b: cy + halfH });
+    appendPill(guides, cx, cy, text, true, W, H);
+  };
+
+  const aboveY = boxScreen.t - 11;
+  const belowY = boxScreen.b + 11;
   const xText = `X ${fmtInt(res.anchorRelX)}`;
+  const xWidth = pillWidth(xText);
+  const xMid = (pL + ax) / 2;
+  const xLeft = clampX(boxScreen.l + xWidth / 2, xWidth);
+  const xCandidates = [
+    [clampX(xMid, xWidth), aboveY],
+    [clampX(xMid, xWidth), belowY],
+    [xLeft, aboveY],
+    [xLeft, belowY]
+  ];
+  placeLabel(xText, xCandidates);
+
   const yText = `Y ${fmtInt(res.anchorRelY)}`;
-  const xLabelY = ay - 14 >= 12 ? ay - 14 : ay + 14;
-  appendPill(guides, (pL + ax) / 2, xLabelY, xText, true, W, H);
+  const yWidth = pillWidth(yText);
+  const yMid = clampY((pT + ay) / 2);
+  const edge = 3;
+  const yCandidates = [
+    [boxScreen.r + gap + yWidth / 2, yMid],
+    [boxScreen.l - gap - yWidth / 2, yMid],
+    [clampX(boxScreen.l + yWidth / 2 + edge, yWidth), aboveY],
+    [clampX(boxScreen.r - yWidth / 2 - edge, yWidth), aboveY],
+    [clampX(boxScreen.l + yWidth / 2 + edge, yWidth), belowY],
+    [clampX(boxScreen.r - yWidth / 2 - edge, yWidth), belowY],
+    [clampX(pL + yWidth / 2 + edge, yWidth), aboveY],
+    [clampX(pR - yWidth / 2 - edge, yWidth), aboveY],
+    [clampX(pL + yWidth / 2 + edge, yWidth), belowY],
+    [clampX(pR - yWidth / 2 - edge, yWidth), belowY]
+  ];
+  placeLabel(yText, yCandidates);
 
-  const yLabelWidth = Math.max(34, yText.length * 6.3 + 12);
-  let yLabelX = ax + 8 + yLabelWidth / 2;
-  if (yLabelX + yLabelWidth / 2 > W - 3) yLabelX = ax - 8 - yLabelWidth / 2;
-  appendPill(guides, yLabelX, (pT + ay) / 2, yText, true, W, H);
-
-  // Caixa de seleção e alça de redimensionamento em pixels de tela (não escalam com o zoom).
+  // Caixa de seleção em pixels de tela (não escala com o zoom), sem alça sobre o conteúdo.
   const box = document.createElement("div");
   box.className = "selection-box";
   Object.assign(box.style, {
-    left: `${sx(res.x)}px`, top: `${sx(res.y)}px`,
+    left: `${boxScreen.l}px`, top: `${boxScreen.t}px`,
     width: `${sx(res.w)}px`, height: `${sx(res.h)}px`
   });
   selectionOverlay.append(box);
-
-  if (!node.locked) {
-    const handle = document.createElement("button");
-    handle.type = "button";
-    handle.className = "resize-handle";
-    handle.dataset.resize = node.id;
-    handle.setAttribute("aria-label", "Redimensionar elemento");
-    handle.title = "Redimensionar";
-    handle.style.left = `${clamp(sx(res.x + res.w) - 17, 17, Math.max(17, W - 17))}px`;
-    handle.style.top = `${clamp(sx(res.y + res.h) - 17, 17, Math.max(17, H - 17))}px`;
-    handle.addEventListener("pointerdown", onResizePointerDown);
-    selectionOverlay.append(handle);
-  }
 }

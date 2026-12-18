@@ -57,7 +57,8 @@ const checks = [
   ["alinhamento compacto por posição", propsView.includes("align-btn") && propsView.includes("align-row") && propsView.includes("ALIGN_ICON") && css.includes(".align-btn") && ["align_left", "align_h_center", "align_right", "align_top", "align_v_center", "align_bottom"].every(name => icons.includes(`"${name}"`))],
   ["passos por clique e por toque", app.includes("function stepClick") && app.includes("function commitStep") && app.includes("function stepConfig") && css.includes("user-select:none")],
   ["CI cobre os novos módulos", ["color", "color-picker", "theme-view"].every(f => workflow.includes(f))],
-  ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html)]
+  ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html)],
+  ["guias não cobrem a seleção", stageView.includes("placeLabel") && stageView.includes("fits(") && !stageView.includes("resize-handle") && !css.includes(".resize-handle")]
 ];
 
 const failed = checks.filter(([, ok]) => !ok);

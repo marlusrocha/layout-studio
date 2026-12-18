@@ -90,7 +90,16 @@ function exercise() {
     const labels = all("#guides .guide-label").map(el => el.textContent.trim());
     check(labels.some(t => t.startsWith("X")) && labels.some(t => t.startsWith("Y")), "rótulos X/Y");
     check(all("#selectionOverlay .selection-box").length === 1, "caixa de seleção");
-    check(all("#selectionOverlay .resize-handle").length === 1, "alça de redimensionar");
+    check(all("#selectionOverlay .resize-handle").length === 0, "sem círculo azul sobre o conteúdo");
+    const labelClear = () => {
+      const selectedBox = get("#selectionOverlay .selection-box").getBoundingClientRect();
+      return all("#guides .guide-label").every(label => {
+        const r = label.getBoundingClientRect();
+        return r.right <= selectedBox.left + 1 || r.left >= selectedBox.right - 1 ||
+          r.bottom <= selectedBox.top + 1 || r.top >= selectedBox.bottom - 1;
+      });
+    };
+    check(labelClear(), "rótulos das guias fora da caixa selecionada");
 
     // 4. Texto wrap cresce com a quebra real e não estoura a caixa.
     await click(layer("Nome do canal"));
@@ -226,7 +235,7 @@ function exercise() {
       near(moved.width, anchorBox.width, `âncora ${key} preserva width`);
       near(moved.height, anchorBox.height, `âncora ${key} preserva height`);
       check(Boolean(get(`[data-action="anchor:${key}"].active`)), `âncora ${key} ativa`);
-      check(all("#selectionOverlay .resize-handle").length === 1, `alça com âncora ${key}`);
+      check(labelClear(), `rótulos fora da caixa com âncora ${key}`);
     }
 
     // 9. Desfazer e refazer voltam pela âncora.
@@ -298,7 +307,7 @@ function exercise() {
     check(doc.body.classList.contains("preview"), "modo prévia");
     check(win.getComputedStyle(get("#guides")).display === "none", "guias ocultas na prévia");
     check(all("#selectionOverlay .selection-box").length === 0, "sem caixa de seleção na prévia");
-    check(all("#selectionOverlay .resize-handle").length === 0, "sem alça na prévia");
+    check(all("#selectionOverlay *").length === 0, "sem controles na prévia");
     await click("#previewExit button");
     check(!doc.body.classList.contains("preview"), "saiu da prévia");
     check(all("#selectionOverlay .selection-box").length === 1, "seleção restaurada ao sair da prévia");

@@ -223,7 +223,8 @@ Estado: código implementado e CI verde (`Static validation`, incluindo o teste 
 - O player ainda é representativo (sem vídeo real) até a Etapa 5.
 
 ## Etapa 2 v3.1 — tipografia, cores e correções de UI (branch `feat/v3.1-etapa2`)
-Estado: implementada sobre `main` (`fca5884`, Etapa 1 publicada). Validação local OK; CI a acompanhar no PR.
+Estado: mesclada em `main` (PR #3, `017523a`) e publicada no GitHub Pages. Ajuste posterior de
+sobreposição de seleção na mesma etapa (ver abaixo).
 
 ### Novos módulos
 - `assets/js/color.js`: utilitários puros de cor — `parseColor` (hex `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`, `transparent`, `rgb()`/`rgba()`, `hsl()`/`hsla()` com `%`, `deg`/`grad`/`turn` e nomes CSS), `rgbaToHex`, `rgbToHsl`, `hslToRgb`, `colorToCss`, `relativeLuminance`, `contrastColor`.
@@ -255,12 +256,25 @@ Estado: implementada sobre `main` (`fca5884`, Etapa 1 publicada). Validação lo
 - `alignParentTarget` agora calcula o alvo dentro da área útil descontando a margem do nó, para que centro/direita/base fiquem simétricos em nós com margem.
 - Grade 3×3 de âncora com espaçamento maior, fundo próprio e destaque da célula ativa.
 
+### Sobreposição de seleção (ajuste pós-publicação)
+- Relato no celular: o texto selecionado ficava encoberto pelas guias; o círculo azul de
+  redimensionar (34 px) cobria o conteúdo em elementos pequenos.
+- A alça circular `.resize-handle` foi removida do palco (e o tratamento de resize por
+  ponteiro em `assets/app.js`); largura/altura continuam editáveis na aba **Medidas**.
+- Os rótulos `X`/`Y` das cotas agora são posicionados fora da caixa selecionada e um do outro
+  (`placeLabel`/`fits` com candidatos acima/abaixo e laterais) em `renderOverlayView`, com
+  fallback para o primeiro candidato quando não há espaço livre.
+- Linhas de guia, cota, moldura do pai e ponto de âncora ficaram mais discretos (opacidades
+  e espessuras menores). A caixa de seleção continua em pixels de tela, independente do zoom.
+
 ### Cache
 - `index.html` passou de `?v=32` para `?v=33` em `assets/app.js` e `assets/styles.css`. Justificativa exigida por `AGENTS.md`: os arquivos mudaram de conteúdo nesta etapa e o navegador poderia servir versão antiga (já houve regressão de cache no legado); sem service worker, a única invalidação é a query string.
+- No ajuste de sobreposição, `index.html` passou para `?v=34` pelo mesmo motivo: `assets/app.js`,
+  `assets/styles.css` e `assets/js/stage-view.js` mudaram de conteúdo.
 
 ### Validação local
 - `for f in assets/app.js assets/js/*.js tests/*.mjs; do node --check "$f"; done`: OK.
 - `node tests/layout.test.mjs`: 17 verificações (inclui cores CSS amplas, vínculo/sobrescrita de tipografia e normalização de tema/paleta): OK.
-- `node tests/smoke.mjs`: 42 verificações, incluindo painel Tema, seletor de cor, alinhamento por posição, passos por clique/toque, cobertura do CI e versionamento de cache: OK.
+- `node tests/smoke.mjs`: 43 verificações, incluindo painel Tema, seletor de cor, alinhamento por posição, passos por clique/toque, cobertura do CI, versionamento de cache e ausência de alça sobre o conteúdo: OK.
 - `tests/mobile.mjs`: acrescenta teste dos `−`/`+` (clique, toque, toque com click e toque contínuo), seis alinhamentos contra o pai com valores numéricos, alinhamento contra irmão (base e centro), nove âncoras preservando a caixa, undo/redo pela âncora, fluxo do Tema (aplicar, atualizar vínculo, preservar sobrescrita) e abertura/validação/fechamento do seletor de cor. Requer Chrome; roda no CI.
 - Verificação auxiliar local (jsdom em `/tmp`, fora do repositório) confirmou: clique +/−, toque, toque+click sem duplicação, repetição ao segurar, seis botões de alinhamento com ícones, fluxo do Tema com sobrescrita preservada e seletor de cor abrindo/fechando.
