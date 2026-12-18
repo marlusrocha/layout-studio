@@ -9,7 +9,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./assets/styles.css?v=40">
+  <link rel="stylesheet" href="./assets/styles.css?v=41">
 </head>
 <body>
   <div id="app">
@@ -33,12 +33,20 @@
         </div>
       </section>
 
+      <nav class="bottom-nav" aria-label="Painéis do editor">
+        <button class="active" data-tab="insert"><span class="mi" data-icon="add_box"></span><span>Inserir</span></button>
+        <button data-tab="properties"><span class="mi" data-icon="tune"></span><span>Editar</span></button>
+        <button data-tab="theme"><span class="mi" data-icon="palette"></span><span>Tema</span></button>
+        <button data-tab="layers"><span class="mi" data-icon="layers"></span><span>Camadas</span></button>
+        <button data-tab="project"><span class="mi" data-icon="folder"></span><span>Projeto</span></button>
+      </nav>
+
       <section class="inspector" id="inspector">
         <div id="drawer" hidden>
           <header class="topbar">
             <div class="brand">
               <strong>Layout Studio</strong>
-              <small>v3.1.7 · 1920×1080</small>
+              <small>v3.1.8 · 1920×1080</small>
             </div>
             <div class="tv-status" id="tvStatus" title="Integração com a TV será habilitada em etapa posterior">
               <span class="status-dot"></span><span>TV</span>
@@ -106,14 +114,6 @@
         </div>
       </section>
     </main>
-
-    <nav class="bottom-nav">
-      <button class="active" data-tab="insert"><span class="mi" data-icon="add_box"></span><span>Inserir</span></button>
-      <button data-tab="properties"><span class="mi" data-icon="tune"></span><span>Editar</span></button>
-      <button data-tab="theme"><span class="mi" data-icon="palette"></span><span>Tema</span></button>
-      <button data-tab="layers"><span class="mi" data-icon="layers"></span><span>Camadas</span></button>
-      <button data-tab="project"><span class="mi" data-icon="folder"></span><span>Projeto</span></button>
-    </nav>
   </div>
 
   <div id="colorPicker" class="color-picker" hidden>
@@ -163,6 +163,6 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./assets/app.js?v=40"></script>
+  <script type="module" src="./assets/app.js?v=41"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Modelo canônico v3.1: fábrica de nós, normalização, validação e migração v3 -> v3.1.
-import { parseColor, rgbaToHex } from "./color.js?v=40";
+import { parseColor, rgbaToHex } from "./color.js?v=41";
 
 export const SCHEMA = "layout-studio/v3.1";
 export const VERSION = 4;

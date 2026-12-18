@@ -57,6 +57,10 @@ conferir que o link informado é o mesmo publicado em `main`/GitHub Pages.
   (`manifest` em `standalone`, sem `fullscreen`; `#app` respeita `env(safe-area-inset-*)`).
 - Botões não maiores que o conteúdo; rótulos com ellipsis (`overflow:hidden`) e sem elemento
   estourando a própria caixa; ao abrir, não restaurar rolagem antiga (sem "salto" da página).
+- A barra de abas do editor fica **acima do painel** (entre a barra de seleção e o inspetor), para
+  nunca ficar escondida atrás da barra do navegador (navegadores internos cobrem o rodapé da
+  webview); no desktop continua flutuando no canto inferior esquerdo.
+- Controles compactos por padrão: botão/input 34px, fonte 12–13px, ícones 19–20px.
 - Prévia em paisagem e retorno ao editor em retrato; a prévia **não** usa Fullscreen API.
 - Controles compactos.
 - Botões − / valor / + devem aceitar toque contínuo e também responder a `click` (toque, mouse e

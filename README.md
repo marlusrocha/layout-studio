@@ -6,8 +6,9 @@ Pipeline: editor → JSON canônico → intermediário (renderizador em runtime)
 ## Acessar
 🌐 **Editor publicado:** https://marlusrocha.github.io/layout-studio/ (instalável como app pelo Chrome)
 
-Versão atual: **v3.1.7** (cache `?v=40`) — Etapa 3 (estados/efeitos, checkbox/radio) e editor sem
-fullscreen (barra de status e navegação do celular sempre visíveis).
+Versão atual: **v3.1.8** (cache `?v=41`) — Etapa 3 (estados/efeitos, checkbox/radio), editor sem
+fullscreen (barras do sistema visíveis) e **layout reformulado**: barra de abas sempre visível
+acima do painel e controles compactos, proporcionais ao conteúdo.
 
 ## Estado atual
 As **Etapas 1 a 3 da v3.1** estão publicadas em `main` (PRs #2, #3 e #7, com CI verde).
