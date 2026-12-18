@@ -149,6 +149,14 @@ function exercise() {
     check(num(sizeInput().value) >= startSize + 5, "toque contínuo repete o passo");
 
     // 6. Seis alinhamentos contra o pai, cada posição separada e com ícone.
+    // Texto curto para a caixa não ocupar toda a largura do pai (senão o
+    // centro/direita ficariam presos ao limite e o teste não provaria nada).
+    await tab("Texto");
+    const content = get('textarea[data-path="props.text"]');
+    check(Boolean(content), "conteúdo do texto disponível");
+    content.value = "Canal";
+    content.dispatchEvent(new win.Event("input", { bubbles: true }));
+    await sleep(40);
     await tab("Alinhar");
     check(all("#propertiesContent .align-btn").length === 6, "seis posições de alinhamento");
     check(all("#propertiesContent .align-btn svg").length === 6, "ícones nas posições de alinhamento");
@@ -207,12 +215,6 @@ function exercise() {
     near(boxOf().left + boxOf().width / 2, program.left + program.width / 2, "centro alinhado ao irmão");
 
     // 8. Os nove pontos de âncora preservam a caixa visual.
-    await tab("Texto");
-    const content = get('textarea[data-path="props.text"]');
-    check(Boolean(content), "conteúdo do texto disponível");
-    content.value = "Canal";
-    content.dispatchEvent(new win.Event("input", { bubbles: true }));
-    await sleep(40);
     await tab("Medidas");
     const anchorBox = boxOf();
     check(anchorBox.width > 0 && anchorBox.height > 0, "caixa do texto medida");
