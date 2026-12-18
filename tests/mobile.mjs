@@ -117,10 +117,92 @@ function exercise() {
     const nodeRect = get("#stage .node.selected").getBoundingClientRect();
     check(spanRect.bottom <= nodeRect.bottom + 1 && spanRect.right <= nodeRect.right + 1, "texto contido na caixa");
 
-    // 5. Alinhar pela base contra um irmão.
+    // 5. Botões − / + alteram o tamanho do texto (clique, toque e toque contínuo).
+    const sizeInput = () => get('#propertiesContent input[data-path="style.font.size"]');
+    const stepBtn = delta => all('#propertiesContent [data-step-path="style.font.size"]')
+      .find(button => button.dataset.stepDelta === String(delta));
+    const stageFont = () => num(get("#stage .node.selected .text-block").style.fontSize);
+    const startSize = num(sizeInput().value);
+    await click(stepBtn(1));
+    near(num(sizeInput().value), startSize + 1, "botão + aumenta o tamanho");
+    near(stageFont(), startSize + 1, "palco acompanha o botão +");
+    await click(stepBtn(-1));
+    near(num(sizeInput().value), startSize, "botão − diminui o tamanho");
+    near(stageFont(), startSize, "palco acompanha o botão −");
+    const pressed = stepBtn(1);
+    pressed.dispatchEvent(new win.Event("pointerdown", { bubbles: true, cancelable: true }));
+    await sleep(40);
+    win.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
+    await sleep(40);
+    near(num(sizeInput().value), startSize + 1, "toque simples altera o tamanho");
+    const tapped = stepBtn(1);
+    tapped.dispatchEvent(new win.Event("pointerdown", { bubbles: true, cancelable: true }));
+    tapped.click();
+    win.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
+    await sleep(40);
+    near(num(sizeInput().value), startSize + 2, "toque com click não duplica o passo");
+    const held = stepBtn(1);
+    held.dispatchEvent(new win.Event("pointerdown", { bubbles: true, cancelable: true }));
+    await sleep(560);
+    win.dispatchEvent(new win.Event("pointerup", { bubbles: true }));
+    await sleep(40);
+    check(num(sizeInput().value) >= startSize + 5, "toque contínuo repete o passo");
+
+    // 6. Seis alinhamentos contra o pai, cada posição separada e com ícone.
+    // Texto curto para a caixa não ocupar toda a largura do pai (senão o
+    // centro/direita ficariam presos ao limite e o teste não provaria nada).
+    await tab("Texto");
+    const content = get('textarea[data-path="props.text"]');
+    check(Boolean(content), "conteúdo do texto disponível");
+    content.value = "Canal";
+    content.dispatchEvent(new win.Event("input", { bubbles: true }));
+    await sleep(40);
+    await tab("Alinhar");
+    check(all("#propertiesContent .align-btn").length === 6, "seis posições de alinhamento");
+    check(all("#propertiesContent .align-btn svg").length === 6, "ícones nas posições de alinhamento");
+    check(all("#propertiesContent .align-row").length === 2, "faixas horizontal e vertical");
+    // Filhos são posicionados a partir da padding-box do pai: a área útil do pai,
+    // no mesmo espaço do style.left do filho, começa no padding e termina antes da borda.
+    const parentContent = () => {
+      const el = get("#stage .node.selected").parentElement;
+      const cs = win.getComputedStyle(el);
+      const borderX = parseFloat(cs.borderLeftWidth) || 0;
+      const borderY = parseFloat(cs.borderTopWidth) || 0;
+      const padX = parseFloat(cs.paddingLeft) || 0;
+      const padY = parseFloat(cs.paddingTop) || 0;
+      const w = parseFloat(el.style.width) || el.offsetWidth;
+      const h = parseFloat(el.style.height) || el.offsetHeight;
+      // A origem (0) no estilo do filho é a borda interna (padding-box) do pai;
+      // a largura do nó-pai é border-box, então descontamos as duas bordas.
+      return {
+        left: padX,
+        top: padY,
+        right: w - 2 * borderX - padX,
+        bottom: h - 2 * borderY - padY,
+        width: w - 2 * (borderX + padX),
+        height: h - 2 * (borderY + padY)
+      };
+    };
+    const pb = parentContent();
+    const alignCases = [
+      ["Esquerda", box => box.left, pb.left],
+      ["Centro X", box => box.left + box.width / 2, pb.left + (pb.right - pb.left) / 2],
+      ["Direita", box => box.left + box.width, pb.right],
+      ["Topo", box => box.top, pb.top],
+      ["Centro Y", box => box.top + box.height / 2, pb.top + (pb.bottom - pb.top) / 2],
+      ["Base", box => box.top + box.height, pb.bottom]
+    ];
+    for (const [action, pick, target] of alignCases) {
+      await click(`[data-action="align:${action}"]`);
+      near(pick(boxOf()), target, `alinhamento ${action} no pai`);
+      check(all("#guides .guide-line").length >= 2, `guias com alinhamento ${action}`);
+      const labels = all("#guides .guide-label").map(el => el.textContent.trim());
+      check(labels.some(t => t.startsWith("X")) && labels.some(t => t.startsWith("Y")), `rótulos X/Y com ${action}`);
+    }
+
+    // 7. Alinhar contra um irmão mantém a referência.
     await click(layer("Programa atual"));
     const program = boxOf();
-    const programBottom = program.top + program.height;
     await click(layer("Nome do canal"));
     await tab("Alinhar");
     const ref = get("#reference");
@@ -128,29 +210,90 @@ function exercise() {
     ref.selectedIndex = 1;
     ref.dispatchEvent(new win.Event("change", { bubbles: true }));
     await click('[data-action="align:Base"]');
-    const aligned = boxOf();
-    near(aligned.top + aligned.height, programBottom, "base alinhada ao irmão");
+    near(boxOf().top + boxOf().height, program.top + program.height, "base alinhada ao irmão");
+    await click('[data-action="align:Centro X"]');
+    near(boxOf().left + boxOf().width / 2, program.left + program.width / 2, "centro alinhado ao irmão");
 
-    // 6. Trocar a âncora preserva a caixa visual.
+    // 8. Os nove pontos de âncora preservam a caixa visual.
     await tab("Medidas");
-    // O texto estava com âncora tl (ax=0); base = (0,1) -> bl.
-    check(Boolean(get('[data-action="anchor:bl"].active')), "âncora atualizada para base esquerda");
-    const beforeAnchor = boxOf();
-    await click('[data-action="anchor:br"]');
-    const afterAnchor = boxOf();
-    near(afterAnchor.left, beforeAnchor.left, "âncora preserva left");
-    near(afterAnchor.top, beforeAnchor.top, "âncora preserva top");
-    near(afterAnchor.width, beforeAnchor.width, "âncora preserva width");
-    near(afterAnchor.height, beforeAnchor.height, "âncora preserva height");
-    check(Boolean(get('[data-action="anchor:br"].active')), "âncora br ativa");
+    const anchorBox = boxOf();
+    check(anchorBox.width > 0 && anchorBox.height > 0, "caixa do texto medida");
+    for (const key of ["tl", "tc", "tr", "ml", "c", "mr", "bl", "bc", "br"]) {
+      await click(`[data-action="anchor:${key}"]`);
+      const moved = boxOf();
+      near(moved.left, anchorBox.left, `âncora ${key} preserva left`);
+      near(moved.top, anchorBox.top, `âncora ${key} preserva top`);
+      near(moved.width, anchorBox.width, `âncora ${key} preserva width`);
+      near(moved.height, anchorBox.height, `âncora ${key} preserva height`);
+      check(Boolean(get(`[data-action="anchor:${key}"].active`)), `âncora ${key} ativa`);
+      check(all("#selectionOverlay .resize-handle").length === 1, `alça com âncora ${key}`);
+    }
 
-    // 7. Desfazer e refazer.
+    // 9. Desfazer e refazer voltam pela âncora.
     await click("#undoBtn");
-    check(Boolean(get('[data-action="anchor:bl"].active')), "desfazer restaura âncora bl");
+    check(Boolean(get('[data-action="anchor:bc"].active')), "desfazer restaura âncora bc");
     await click("#redoBtn");
     check(Boolean(get('[data-action="anchor:br"].active')), "refazer restaura âncora br");
 
-    // 8. Prévia sem guias/controles e retorno ao editor.
+    // 10. Tema: estilo do tema vincula e sobrescrita local é preservada.
+    await click(layer("Programa atual"));
+    await click('.bottom-nav button[data-tab="theme"]');
+    check(all("#themeContent .type-chip").length === 8, "oito estilos de texto no tema");
+    check(Boolean(get("#themeContent [data-action='apply-theme-style']")), "aplicar estilo do tema");
+    await click('[data-theme-style="caption"]');
+    await click('[data-action="apply-theme-style"]');
+    const captionSize = num(get('[data-theme-path="typography.caption.size"]').value);
+    await click('.bottom-nav button[data-tab="properties"]');
+    await tab("Texto");
+    near(num(sizeInput().value), captionSize, "estilo do tema aplicado ao texto");
+    near(stageFont(), captionSize, "palco com o tamanho do estilo do tema");
+    check(get('#propertiesContent select[data-path="textStyle"]').value === "caption", "vínculo gravado no nó");
+    const themeSize = value => {
+      const field = get('[data-theme-path="typography.caption.size"]');
+      field.value = String(value);
+      field.dispatchEvent(new win.Event("change", { bubbles: true }));
+    };
+    await click('.bottom-nav button[data-tab="theme"]');
+    themeSize(captionSize + 6);
+    await sleep(40);
+    await click('.bottom-nav button[data-tab="properties"]');
+    await tab("Texto");
+    near(num(sizeInput().value), captionSize + 6, "tema atualiza o texto vinculado");
+    await click(stepBtn(1));
+    await click(stepBtn(1));
+    const overridden = num(sizeInput().value);
+    check(Boolean(get('#propertiesContent .hint')) && get('#propertiesContent .hint').textContent.includes("tamanho"), "sobrescrita de tamanho avisada");
+    await click('.bottom-nav button[data-tab="theme"]');
+    themeSize(captionSize - 2);
+    await sleep(40);
+    await click('.bottom-nav button[data-tab="properties"]');
+    await tab("Texto");
+    near(num(sizeInput().value), overridden, "sobrescrita local sobrevive ao tema");
+
+    // 11. Campo de cor abre o seletor circular e fecha sem alterar o valor.
+    await tab("Estilo");
+    const swatch = get('[data-color-path="style.background"]');
+    check(Boolean(swatch), "campo de cor no inspetor");
+    const colorBefore = swatch.dataset.colorValue;
+    await click(swatch);
+    check(!get("#colorPicker").hidden, "seletor de cor abriu");
+    check(Boolean(get("#colorWheel")) && Boolean(get("#colorInput")), "roda e campo de cor presentes");
+    check(all("#colorPalette .swatch").length >= 1, "paleta do tema no seletor");
+    const input = get("#colorInput");
+    input.value = "hsl(200, 80%, 60%)";
+    input.dispatchEvent(new win.Event("input", { bubbles: true }));
+    await sleep(25);
+    check(get("#colorError").hidden, "cor válida aceita sem erro");
+    check(/^#[0-9a-f]{8}$/.test(get("#colorHexLabel").textContent), "prévia em #rrggbbaa");
+    input.value = "não é cor";
+    input.dispatchEvent(new win.Event("input", { bubbles: true }));
+    await sleep(25);
+    check(!get("#colorError").hidden, "cor inválida mostra erro");
+    await click('[data-color-close]');
+    check(get("#colorPicker").hidden, "seletor de cor fechado");
+    check(get('[data-color-path="style.background"]').dataset.colorValue === colorBefore, "cor inalterada ao fechar");
+
+    // 12. Prévia sem guias/controles e retorno ao editor.
     await click("#previewBtn");
     check(doc.body.classList.contains("preview"), "modo prévia");
     check(win.getComputedStyle(get("#guides")).display === "none", "guias ocultas na prévia");

@@ -10,6 +10,10 @@ const measure = fs.readFileSync("assets/js/measure.js", "utf8");
 const icons = fs.readFileSync("assets/js/icons.js", "utf8");
 const stageView = fs.readFileSync("assets/js/stage-view.js", "utf8");
 const propsView = fs.readFileSync("assets/js/props-view.js", "utf8");
+const color = fs.readFileSync("assets/js/color.js", "utf8");
+const colorPicker = fs.readFileSync("assets/js/color-picker.js", "utf8");
+const themeView = fs.readFileSync("assets/js/theme-view.js", "utf8");
+const workflow = fs.readFileSync(".github/workflows/validate.yml", "utf8");
 const fonts = ["roboto", "roboto-condensed", "montserrat", "inter"];
 const fontFiles = fonts.map(name => `assets/fonts/${name}.woff2`);
 
@@ -42,8 +46,18 @@ const checks = [
   ["sem service worker", !html.includes("serviceWorker") && !app.includes("serviceWorker") && !css.includes("serviceWorker")],
   ["layout responsivo", css.includes("@media") && css.includes(".workspace") && html.includes("viewport-fit=cover")],
   ["prévia com saída por fullscreen", app.includes("fullscreenchange") && app.includes("exitPreview") && html.includes('id="previewExit"')],
-  ["módulos presentes", ["format.js", "icons.js", "props-view.js", "stage-view.js"].every(f => fs.existsSync(path.join("assets/js", f)))],
-  ["app importa módulos", app.includes('./js/model.js') && app.includes('./js/layout.js') && app.includes('./js/measure.js') && app.includes('./js/stage-view.js')]
+  ["módulos presentes", ["format.js", "icons.js", "props-view.js", "stage-view.js", "color.js", "color-picker.js", "theme-view.js"].every(f => fs.existsSync(path.join("assets/js", f)))],
+  ["app importa módulos", ["model.js", "layout.js", "measure.js", "stage-view.js", "props-view.js", "theme-view.js", "color-picker.js", "color.js"].every(f => app.includes(`./js/${f}`))],
+  ["painel de tema na navegação", html.includes('data-panel="theme"') && html.includes('id="themeContent"') && html.includes('data-tab="theme"') && app.includes("renderTheme")],
+  ["tipografia do tema", model.includes("TEXT_STYLE_KEYS") && model.includes("applyTypographyStyle") && model.includes("textStyleOverrides") && themeView.includes("type-chip") && themeView.includes("data-theme-path")],
+  ["vínculo de estilo no nó", app.includes('case "textStyle"') && propsView.includes('data-path="textStyle"') && propsView.includes("textStyleOverrides")],
+  ["paleta editável e recentes", themeView.includes("palette-editor") && app.includes("palette-add") && app.includes("palette-reset") && app.includes("layout-studio-v3-recent-colors")],
+  ["seletor de cor circular", html.includes('id="colorPicker"') && html.includes('id="colorWheel"') && html.includes('id="colorInput"') && colorPicker.includes("export function createColorPicker") && colorPicker.includes("parseColor") && app.includes("openColorTarget")],
+  ["cores aceitam CSS amplo", model.includes('from "./color.js"') && color.includes("NAMED_COLORS") && color.includes("parseHslFunction") && color.includes("parseRgbFunction")],
+  ["alinhamento compacto por posição", propsView.includes("align-btn") && propsView.includes("align-row") && propsView.includes("ALIGN_ICON") && css.includes(".align-btn") && ["align_left", "align_h_center", "align_right", "align_top", "align_v_center", "align_bottom"].every(name => icons.includes(`"${name}"`))],
+  ["passos por clique e por toque", app.includes("function stepClick") && app.includes("function commitStep") && app.includes("function stepConfig") && css.includes("user-select:none")],
+  ["CI cobre os novos módulos", ["color", "color-picker", "theme-view"].every(f => workflow.includes(f))],
+  ["recursos versionados no cache", /assets\/app\.js\?v=\d+/.test(html) && /assets\/styles\.css\?v=\d+/.test(html)]
 ];
 
 const failed = checks.filter(([, ok]) => !ok);

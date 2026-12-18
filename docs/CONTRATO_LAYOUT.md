@@ -46,8 +46,12 @@ Android (Kotlin + Compose TV).
 
 - `revision` é monotônica e serve de base para sincronização futura.
 - `theme.palette` guarda a paleta pequena de padrões editáveis (as cores usadas pelos nós são
-  gravadas resolvidas, em `#rrggbbaa`).
+  gravadas resolvidas, em `#rrggbbaa`). A normalização descarta entradas que não são cor.
 - `theme.typography` é obrigatório; estilos ausentes são completados com os padrões acima.
+- Os oito tokens são `h1`…`h6`, `body` e `caption`; o editor mostra os rótulos Título 1–6, Corpo
+  e Legenda.
+- As cores "recentes" do editor são locais (`localStorage`, chave
+  `layout-studio-v3-recent-colors`) e **não** fazem parte do JSON canônico.
 
 ## 3. Nó
 
@@ -154,12 +158,17 @@ pode ser aninhado em container.
 }
 ```
 
-- Cores sempre `#rrggbbaa`.
+- Cores sempre `#rrggbbaa` no JSON. O editor aceita na entrada `#rgb`, `#rgba`, `#rrggbb`,
+  `#rrggbbaa`, `transparent`, `rgb()`/`rgba()`, `hsl()`/`hsla()` e nomes CSS, e grava sempre o
+  valor resolvido em `#rrggbbaa`.
 - `text.overflow`: `clip`, `ellipsis`, `shrink` (reduz até caber, respeitando `min`) ou `scroll`.
 - `text.wrap`: `auto` (quebra), `none` (linha única) ou `manual` (quebras explícitas).
 - `font.family` é um token da allowlist (`roboto`, `roboto-condensed`, `montserrat`, `inter`,
   `sans-serif`); as fontes são empacotadas localmente.
-- `textStyle` no nó referencia um token de `theme.typography` e pode sobrescrever campos.
+- `textStyle` no nó referencia um token de `theme.typography` (só para `text`/`button`) e pode
+  sobrescrever campos: os valores são copiados para `style.font`/`style.text`, e o vínculo
+  permanece no nó. Alterar o tema atualiza apenas os campos que ainda coincidem com o valor
+  antigo, preservando as sobrescritas locais; tamanho avulso continua permitido.
 
 ## 8. Estados e efeitos
 

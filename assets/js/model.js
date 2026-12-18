@@ -1,4 +1,6 @@
 // Modelo canônico v3.1: fábrica de nós, normalização, validação e migração v3 -> v3.1.
+import { parseColor, rgbaToHex } from "./color.js";
+
 export const SCHEMA = "layout-studio/v3.1";
 export const VERSION = 4;
 export const LEGACY_SCHEMA = "layout-studio/v3";
@@ -10,6 +12,7 @@ export const BACKUP_KEY = "layout-studio-v3-project-backup";
 export const TYPES = ["text", "button", "icon", "image", "container", "player"];
 export const FAMILIES = ["roboto", "roboto-condensed", "montserrat", "inter", "sans-serif"];
 export const WEIGHTS = ["400", "500", "600", "700"];
+const TEXT_TYPES = new Set(["text", "button"]);
 
 // Encostos de 9 pontos usados para posicionar o nó dentro do pai.
 export const ANCHORS = {
@@ -38,14 +41,10 @@ function bool(value, fallback) {
 }
 
 export function normalizeColor(value, fallback = "#000000ff") {
-  if (typeof value !== "string") return fallback;
-  const s = value.trim().toLowerCase();
-  if (s === "transparent") return "#00000000";
-  if (/^#[0-9a-f]{8}$/.test(s)) return s;
-  if (/^#[0-9a-f]{6}$/.test(s)) return s + "ff";
-  if (/^#[0-9a-f]{4}$/.test(s)) return "#" + [...s.slice(1)].map(c => c + c).join("");
-  if (/^#[0-9a-f]{3}$/.test(s)) return "#" + [...s.slice(1)].map(c => c + c).join("") + "ff";
-  return fallback;
+  const parsed = parseColor(value);
+  if (parsed) return rgbaToHex(parsed);
+  const fb = parseColor(fallback);
+  return fb ? rgbaToHex(fb) : "#000000ff";
 }
 
 export function normalizeFamily(value) {
@@ -67,6 +66,62 @@ export function defaultTypography() {
     body: { family: "roboto", size: 24, weight: "400", leading: 1.35, tracking: 0, transform: "none" },
     caption: { family: "roboto", size: 20, weight: "400", leading: 1.3, tracking: 0, transform: "none" }
   };
+}
+
+export const TEXT_STYLE_KEYS = ["h1", "h2", "h3", "h4", "h5", "h6", "body", "caption"];
+export const TEXT_STYLE_LABELS = {
+  h1: "Título 1", h2: "Título 2", h3: "Título 3",
+  h4: "Título 4", h5: "Título 5", h6: "Título 6",
+  body: "Corpo", caption: "Legenda"
+};
+
+export function typographyStyle(theme, key) {
+  const t = theme?.typography?.[key];
+  if (!t || typeof t !== "object") return null;
+  return {
+    family: normalizeFamily(t.family),
+    size: clamp(num(t.size, 36), 8, 240),
+    weight: WEIGHTS.includes(String(t.weight)) ? String(t.weight) : "400",
+    leading: clamp(num(t.leading, 1.2), 0.5, 4),
+    tracking: clamp(num(t.tracking, 0), -20, 100),
+    transform: ["none", "uppercase", "lowercase", "capitalize"].includes(t.transform) ? t.transform : "none"
+  };
+}
+
+/** Aplica um estilo do tema ao nó e marca o vínculo (node.textStyle). */
+export function applyTypographyStyle(node, theme, key) {
+  const style = typographyStyle(theme, key);
+  if (!node || !style) return false;
+  node.textStyle = key;
+  node.style.font.family = style.family;
+  node.style.font.size = style.size;
+  node.style.font.weight = style.weight;
+  node.style.text.leading = style.leading;
+  node.style.text.tracking = style.tracking;
+  node.style.text.transform = style.transform;
+  return true;
+}
+
+/** Campos do nó que se afastaram do token do tema (sobrescritas locais). */
+export function textStyleOverrides(node, theme, key = node?.textStyle) {
+  const style = typographyStyle(theme, key);
+  if (!node || !style) return [];
+  const current = {
+    family: node.style?.font?.family,
+    size: Number(node.style?.font?.size),
+    weight: String(node.style?.font?.weight),
+    leading: Number(node.style?.text?.leading),
+    tracking: Number(node.style?.text?.tracking),
+    transform: node.style?.text?.transform
+  };
+  const labels = {
+    family: "fonte", size: "tamanho", weight: "peso",
+    leading: "entrelinha", tracking: "entreletras", transform: "caixa"
+  };
+  return Object.keys(labels).filter(field => {
+    if (typeof style[field] === "number") return Math.abs(current[field] - style[field]) > 0.001;
+    return String(current[field]) !== String(style[field]);
+  }).map(field => labels[field]);
 }
 
 export function defaultTheme() {
@@ -95,7 +150,7 @@ function normalizeTheme(raw) {
     }
   }
   const palette = Array.isArray(raw.palette)
-    ? raw.palette.slice(0, 24).map(c => normalizeColor(c)).filter(Boolean)
+    ? raw.palette.slice(0, 24).map(c => (parseColor(c) ? normalizeColor(c) : null)).filter(Boolean)
     : base.palette;
   return { typography, palette: palette.length ? palette : base.palette };
 }
@@ -418,12 +473,18 @@ export function normalizeProject(raw) {
     background: normalizeColor(canvasSrc.background, fallback.canvas.background),
     gridSize: clamp(Math.round(num(canvasSrc.gridSize, fallback.canvas.gridSize)), 5, 200)
   };
+  const theme = normalizeTheme(raw.theme);
+  for (const node of nodes) {
+    if (node.textStyle && (!TEXT_TYPES.has(node.type) || !theme.typography[node.textStyle])) {
+      delete node.textStyle;
+    }
+  }
   return {
     schema: SCHEMA,
     version: VERSION,
     revision: Math.max(0, Math.round(num(raw.revision, 0))),
     canvas,
-    theme: normalizeTheme(raw.theme),
+    theme,
     nodes
   };
 }

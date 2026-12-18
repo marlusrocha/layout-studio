@@ -49,7 +49,7 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8080/assets/styles.css >/dev/null
           curl --fail --silent http://127.0.0.1:8080/assets/app.js >/dev/null
-          for module in model layout measure icons format stage-view props-view; do
+          for module in model layout measure icons format stage-view props-view color color-picker theme-view; do
             curl --fail --silent "http://127.0.0.1:8080/assets/js/$module.js" >/dev/null
           done
           for font in roboto roboto-condensed montserrat inter; do

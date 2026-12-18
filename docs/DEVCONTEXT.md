@@ -221,3 +221,46 @@ Estado: código implementado e CI verde (`Static validation`, incluindo o teste 
 - Etapas 2–7 da v3.1 ainda não implementadas (tipografia Título 1–6 na UI + paleta circular, estados/efeitos, componentes/listas, imagem/vídeo, app Android TV + fixtures, sincronização).
 - Fontes/imagens ainda são embutidas localmente como Data URL (imagem até 3 MB) e o `props.intrinsic` é preenchido ao carregar a imagem para `wrap` de imagem; mídia por URL/asset fica para a Etapa 5.
 - O player ainda é representativo (sem vídeo real) até a Etapa 5.
+
+## Etapa 2 v3.1 — tipografia, cores e correções de UI (branch `feat/v3.1-etapa2`)
+Estado: implementada sobre `main` (`fca5884`, Etapa 1 publicada). Validação local OK; CI a acompanhar no PR.
+
+### Novos módulos
+- `assets/js/color.js`: utilitários puros de cor — `parseColor` (hex `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`, `transparent`, `rgb()`/`rgba()`, `hsl()`/`hsla()` com `%`, `deg`/`grad`/`turn` e nomes CSS), `rgbaToHex`, `rgbToHsl`, `hslToRgb`, `colorToCss`, `relativeLuminance`, `contrastColor`.
+- `assets/js/color-picker.js`: `createColorPicker({ root, getPalette, getRecent })` — roda matiz/saturação em `<canvas>`, marcador, luminosidade, alfa, entrada de texto validada com erro, paleta do tema, recentes, "Transparente" e "Usar cor"; fecha por `data-color-close` ou `Escape`. Se o navegador não fornece `2d context`, `drawWheel` é ignorado e o resto continua funcionando.
+- `assets/js/theme-view.js`: `buildThemeView({ project, selectedStyle, selectedNode })` — chips dos oito estilos (prévia com a própria fonte), editor `data-theme-path="typography.<chave>.<campo>"`, botão "Aplicar ao selecionado" e editor de paleta (adicionar, remover, restaurar padrões).
+
+### Modelo
+- `textStyle` é opcional no nó e só vale para `text`/`button`; `normalizeProject` remove vínculo inválido.
+- `TEXT_STYLE_KEYS`/`TEXT_STYLE_LABELS` (h1–h6, body, caption), `typographyStyle(theme, key)` (normaliza o token), `applyTypographyStyle(node, theme, key)` (copia fonte/tamanho/peso/entrelinha/entreletras/caixa e marca o vínculo) e `textStyleOverrides(node, theme, key)` (lista os campos que se afastaram do token).
+- `normalizeColor` passou a usar `parseColor`: aceita nomes CSS, `rgb()` e `hsl()` e devolve sempre `#rrggbbaa`. A paleta do tema descarta entradas inválidas em vez de virar preto.
+- Recentes ficam em `localStorage` (`layout-studio-v3-recent-colors`, máximo 8), fora do JSON canônico.
+
+### Edição do tema
+- `setThemePathValue` altera o token e atualiza apenas os nós vinculados cujo campo ainda coincide com o valor antigo; sobrescritas locais sobrevivem.
+- Aplicar um estilo copia os valores para o nó (vínculo + campos); ajustes posteriores no nó viram sobrescrita e o inspetor mostra "Sobrescrito em: …".
+- O tamanho avulso continua disponível no inspetor de Texto.
+
+### Cores na UI
+- `input[type=color]` substituído por `color-control` (swatch + hex) que abre o seletor circular; o alvo é `canvas.background`, `style.background`, `style.color` ou `style.border.color`.
+- Ao aplicar, a cor entra nos recentes; a paleta é persistida no projeto.
+
+### Correção dos botões `−`/`+`
+- Sintoma relatado no celular: digitar no campo alterava, os botões não. O handler dependia exclusivamente de `pointerdown` em `#propertiesContent`.
+- Nova implementação em `assets/app.js`: `stepConfig`/`stepBlocked` validam os `data-*`, `applyStep` aplica um passo e atualiza o input no lugar, `commitStep` faz `settle/save/renderStage/updateSelectionSummary/renderProperties`, `stepClick` aplica o passo no `click` (com `state.stepGuard` para não duplicar quando o mesmo toque também gera `pointerdown`) e `clearStepHold` mantém a repetição ao segurar (~330 ms de espera e 70 ms por passo).
+- Efeito colateral benéfico: teclado (Enter/Espaço) e `click()` sintético passam a funcionar; `event.preventDefault()` saiu do `pointerdown` e os botões ganharam `user-select:none` com `touch-action:manipulation`.
+
+### Alinhar e âncora
+- Aba **Alinhar** reescrita: seletor de referência em uma linha e duas faixas (Horizontal/Vertical) com seis botões separados (`align-btn`) e ícones próprios (`align_left`, `align_h_center`, `align_right`, `align_top`, `align_v_center`, `align_bottom` em `assets/js/icons.js`). Mantém `data-action="align:…"` e `#reference`.
+- `alignParentTarget` agora calcula o alvo dentro da área útil descontando a margem do nó, para que centro/direita/base fiquem simétricos em nós com margem.
+- Grade 3×3 de âncora com espaçamento maior, fundo próprio e destaque da célula ativa.
+
+### Cache
+- `index.html` passou de `?v=32` para `?v=33` em `assets/app.js` e `assets/styles.css`. Justificativa exigida por `AGENTS.md`: os arquivos mudaram de conteúdo nesta etapa e o navegador poderia servir versão antiga (já houve regressão de cache no legado); sem service worker, a única invalidação é a query string.
+
+### Validação local
+- `for f in assets/app.js assets/js/*.js tests/*.mjs; do node --check "$f"; done`: OK.
+- `node tests/layout.test.mjs`: 17 verificações (inclui cores CSS amplas, vínculo/sobrescrita de tipografia e normalização de tema/paleta): OK.
+- `node tests/smoke.mjs`: 42 verificações, incluindo painel Tema, seletor de cor, alinhamento por posição, passos por clique/toque, cobertura do CI e versionamento de cache: OK.
+- `tests/mobile.mjs`: acrescenta teste dos `−`/`+` (clique, toque, toque com click e toque contínuo), seis alinhamentos contra o pai com valores numéricos, alinhamento contra irmão (base e centro), nove âncoras preservando a caixa, undo/redo pela âncora, fluxo do Tema (aplicar, atualizar vínculo, preservar sobrescrita) e abertura/validação/fechamento do seletor de cor. Requer Chrome; roda no CI.
+- Verificação auxiliar local (jsdom em `/tmp`, fora do repositório) confirmou: clique +/−, toque, toque+click sem duplicação, repetição ao segurar, seis botões de alinhamento com ícones, fluxo do Tema com sobrescrita preservada e seletor de cor abrindo/fechando.

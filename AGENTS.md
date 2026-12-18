@@ -16,6 +16,9 @@
 - `assets/js/measure.js`: medidor de texto no DOM com as fontes locais.
 - `assets/js/stage-view.js`: renderização do palco, guias SVG/cotas e overlay de seleção.
 - `assets/js/props-view.js`: modelos HTML do inspetor de propriedades.
+- `assets/js/theme-view.js`: modelos HTML do painel Tema (tipografia e paleta).
+- `assets/js/color.js`: utilitários puros de cor (parse CSS, conversões HSL/RGB, contraste).
+- `assets/js/color-picker.js`: seletor circular de cor (roda, luminosidade, alfa, entrada validada).
 - `assets/js/format.js` e `assets/js/icons.js`: utilidades e ícones SVG locais.
 - `assets/fonts/*.woff2`: fontes variáveis locais (sem CDN).
 - `tests/layout.test.mjs`: testes unitários do modelo e do motor de layout.
@@ -41,7 +44,8 @@
 ## Regras de UX
 - Prioridade para celular.
 - Controles compactos.
-- Botões − / valor / + devem aceitar toque contínuo.
+- Botões − / valor / + devem aceitar toque contínuo e também responder a `click` (toque, mouse e
+  teclado), sem depender só de `pointerdown`; um toque nunca pode aplicar dois passos.
 - Não bloquear seleção/rolagem de inputs.
 - Evitar pop-ups que cubram o desenho.
 - O modo prévia não deve exibir contornos ou controles do editor.
@@ -50,6 +54,7 @@
 - Textos não podem estourar nem ficar desalinhados; container em `wrap` não pode ter folga indevida.
 - Tipografia por estilos (Título 1–6, Corpo, Legenda) é o caminho principal; tamanho avulso é opção secundária.
 - Paleta de cores: roda circular pequena, campo hex/nome validado e padrões editáveis.
+- Aba Alinhar: referência em uma linha e seis posições separadas (Horizontal/Vertical) com ícone; a grade 3×3 de âncora destaca a posição ativa.
 - Prévia em paisagem e retorno ao editor em retrato; sair do fullscreen deve sair da prévia.
 
 ## Compatibilidade
