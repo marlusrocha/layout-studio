@@ -55,6 +55,8 @@ conferir que o link informado é o mesmo publicado em `main`/GitHub Pages.
 - Prioridade para celular.
 - O editor não ocupa todo o espaço vertical: barra de notificação e navegação do celular visíveis
   (`manifest` em `standalone`, sem `fullscreen`; `#app` respeita `env(safe-area-inset-*)`).
+- Botões não maiores que o conteúdo; rótulos com ellipsis (`overflow:hidden`) e sem elemento
+  estourando a própria caixa; ao abrir, não restaurar rolagem antiga (sem "salto" da página).
 - Prévia em paisagem e retorno ao editor em retrato; a prévia **não** usa Fullscreen API.
 - Controles compactos.
 - Botões − / valor / + devem aceitar toque contínuo e também responder a `click` (toque, mouse e

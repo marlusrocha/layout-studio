@@ -1,9 +1,9 @@
 // Renderização do palco (nós) e das sobreposições (grade, seleção, guias ancoradas e cotas).
-import { LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js?v=39";
-import { isTextType } from "./layout.js?v=39";
-import { fontStack } from "./measure.js?v=39";
-import { ICON_PATHS } from "./icons.js?v=39";
-import { fmtInt } from "./format.js?v=39";
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js?v=40";
+import { isTextType } from "./layout.js?v=40";
+import { fontStack } from "./measure.js?v=40";
+import { ICON_PATHS } from "./icons.js?v=40";
+import { fmtInt } from "./format.js?v=40";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 

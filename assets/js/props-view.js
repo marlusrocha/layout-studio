@@ -3,10 +3,10 @@ import {
   ANCHOR_KEYS, ANCHOR_LABELS, normalizeColor,
   TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, textStyleOverrides,
   STATE_KEYS, STATE_LABELS
-} from "./model.js?v=39";
-import { anchorLimits, fixedBounds } from "./layout.js?v=39";
-import { fmt, escapeHtml, FONT_OPTIONS, MODE_OPTIONS, TYPE_LABELS } from "./format.js?v=39";
-import { ICON_PATHS, icon } from "./icons.js?v=39";
+} from "./model.js?v=40";
+import { anchorLimits, fixedBounds } from "./layout.js?v=40";
+import { fmt, escapeHtml, FONT_OPTIONS, MODE_OPTIONS, TYPE_LABELS } from "./format.js?v=40";
+import { ICON_PATHS, icon } from "./icons.js?v=40";
 
 function stepper(label, path, value, step = 1, min = -99999, max = 99999) {
   return `<div class="field"><label>${escapeHtml(label)}</label><div class="stepper">
