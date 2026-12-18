@@ -1,8 +1,8 @@
 # Proposta v3.1 — base confiável, depois recursos
 
 Atualizado: 2026-12-18
-Status: aprovada. Etapas 1 e 2 publicadas em `main` (PR #2 e #3). Etapa 3 implementada na branch
-`feat/v3.1-etapa3` (ver `docs/DEVCONTEXT.md`). Etapas 4–7 pendentes.
+Status: aprovada. Etapas 1–3 publicadas em `main` (PRs #2, #3 e #7); ajuste mobile v3.1.5 (sem
+fullscreen, barras do sistema visíveis). Etapas 4–7 pendentes.
 
 ## 1. Objetivo do produto
 

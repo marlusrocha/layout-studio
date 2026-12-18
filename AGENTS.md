@@ -53,6 +53,8 @@ conferir que o link informado é o mesmo publicado em `main`/GitHub Pages.
 
 ## Regras de UX
 - Prioridade para celular.
+- O editor não ocupa todo o espaço vertical: barra de notificação e navegação do celular visíveis
+  (`manifest` em `standalone`, sem `fullscreen`; `#app` respeita `env(safe-area-inset-*)`).
 - Controles compactos.
 - Botões − / valor / + devem aceitar toque contínuo e também responder a `click` (toque, mouse e
   teclado), sem depender só de `pointerdown`; um toque nunca pode aplicar dois passos.

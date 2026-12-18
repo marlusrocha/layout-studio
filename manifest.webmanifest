@@ -7,7 +7,6 @@
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["fullscreen", "standalone"],
   "orientation": "any",
   "background_color": "#0d1016",
   "theme_color": "#10131a",

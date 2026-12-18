@@ -6,13 +6,13 @@ Pipeline: editor → JSON canônico → intermediário (renderizador em runtime)
 ## Acessar
 🌐 **Editor publicado:** https://marlusrocha.github.io/layout-studio/ (instalável como app pelo Chrome)
 
-## Estado atual
-A **Etapa 2 da v3.1** (tipografia e cores) está publicada em `main` (PR #3, com CI verde), sobre
-a Etapa 1 (PR #2):
+Versão atual: **v3.1.5** (cache `?v=38`) — inclui Etapa 3 (estados/efeitos, checkbox/radio) e o
+ajuste mobile sem fullscreen (barra de status e navegação do celular visíveis).
 
-### Em andamento: Etapa 3 da v3.1 (estados e efeitos)
-Implementada na branch `feat/v3.1-etapa3` (marca `v3.1.4`, cache `?v=37`), aguardando PR e
-validação no Actions:
+## Estado atual
+As **Etapas 1 a 3 da v3.1** estão publicadas em `main` (PRs #2, #3 e #7, com CI verde).
+
+### Etapa 3 da v3.1 — estados e efeitos (publicada, `v3.1.4`/`v3.1.5`, cache `?v=38`):
 
 - tipos **Checkbox** e **Radio** no catálogo, com `props.checked` (Marcado/Selecionado) e
   `props.group` (agrupar rádios/opções);
@@ -23,6 +23,7 @@ validação no Actions:
 - `states`/`transition` normalizados e gravados no JSON canônico para o renderizador Android
   (`focused` = foco D-pad, `pressed` = pressionar, `selected` = alternado, `disabled` = desabilitado).
 
+### Etapa 2 da v3.1 — tipografia e cores (PR #3)
 - painel **Tema** com os oito estilos de texto (Título 1–6, Corpo, Legenda): fonte, tamanho, peso,
   entrelinha, entre letras e caixa, com prévia e paleta editável;
 - elemento referencia o estilo pelo campo opcional `textStyle` e pode sobrescrever campos; o tema
