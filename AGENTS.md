@@ -7,6 +7,16 @@
 4. Validar JavaScript, smoke tests e publicação estática pelo GitHub Actions antes de declarar a alteração concluída.
 5. Mudanças de cache/PWA exigem justificativa explícita no DevContext.
 
+## Entrega e link de acesso
+Ao concluir qualquer etapa ou publicação, **sempre** informar no final da resposta:
+
+- o link de acesso ao editor: `https://marlusrocha.github.io/layout-studio/`; se o repositório mudar
+  de dono, atualizar este endereço aqui e no `README.md`;
+- um resumo curto do que foi entregue/alterado e da versão publicada (ex.: `v3.1.4`, cache `?v=N`).
+
+Este endereço também está no `README.md` (seção como instalar). Antes de finalizar uma sessão,
+conferir que o link informado é o mesmo publicado em `main`/GitHub Pages.
+
 ## Arquitetura
 - `index.html`: estrutura sem lógica de negócio (palco, SVG de guias, overlay de seleção).
 - `assets/styles.css`: layout responsivo, fontes locais e estados visuais.

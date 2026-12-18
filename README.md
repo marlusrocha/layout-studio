@@ -3,6 +3,9 @@
 Editor visual Web mobile-first para criação de layouts Android/TV a partir do celular.
 Pipeline: editor → JSON canônico → intermediário (renderizador em runtime) → app Android TV.
 
+## Acessar
+🌐 **Editor publicado:** https://marlusrocha.github.io/layout-studio/ (instalável como app pelo Chrome)
+
 ## Estado atual
 A **Etapa 2 da v3.1** (tipografia e cores) está publicada em `main` (PR #3, com CI verde), sobre
 a Etapa 1 (PR #2):
