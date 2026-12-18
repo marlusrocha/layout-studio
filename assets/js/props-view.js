@@ -1,8 +1,11 @@
 // Modelos HTML do inspetor de propriedades (sem estado nem eventos).
-import { ANCHOR_KEYS, ANCHOR_LABELS, normalizeColor } from "./model.js";
+import {
+  ANCHOR_KEYS, ANCHOR_LABELS, normalizeColor,
+  TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, textStyleOverrides
+} from "./model.js";
 import { anchorLimits, fixedBounds } from "./layout.js";
 import { fmt, escapeHtml, FONT_OPTIONS, MODE_OPTIONS, TYPE_LABELS } from "./format.js";
-import { ICON_PATHS } from "./icons.js";
+import { ICON_PATHS, icon } from "./icons.js";
 
 function stepper(label, path, value, step = 1, min = -99999, max = 99999) {
   return `<div class="field"><label>${escapeHtml(label)}</label><div class="stepper">
@@ -24,6 +27,13 @@ function inputField(label, path, value, type = "text", extra = "") {
   let shown = value;
   if (type === "color") shown = normalizeColor(value, "#000000ff").slice(0, 7);
   return `<div class="field"><label>${escapeHtml(label)}</label><input data-path="${path}" type="${type}" value="${escapeHtml(shown)}" ${extra}></div>`;
+}
+
+// Campo de cor com prévia (abre o seletor circular); aceita alfa e transparente.
+function colorField(label, path, value, extra = "") {
+  const hex = normalizeColor(value, "#000000ff");
+  const shown = hex.endsWith("00") ? "transparente" : hex;
+  return `<div class="field"><label>${escapeHtml(label)}</label><button type="button" class="color-control" data-color-path="${path}" data-color-value="${hex}" aria-label="${escapeHtml(label)}: ${hex}"><span class="swatch color-swatch" style="--swatch:${hex}"></span><span class="color-hex">${escapeHtml(shown)}</span></button></div>`;
 }
 
 function selectField(label, path, value, options, extra = "") {
@@ -81,16 +91,35 @@ function dimensionsSection(node, res) {
   </section>`;
 }
 
+// Alinhamento em duas faixas curtas (horizontal/vertical), uma posição por botão.
+const ALIGN_GROUPS = [
+  ["Horizontal", [["Esquerda", "Esq.", "à esquerda"], ["Centro X", "Centro", "ao centro horizontal"], ["Direita", "Dir.", "à direita"]]],
+  ["Vertical", [["Topo", "Topo", "ao topo"], ["Centro Y", "Centro", "ao centro vertical"], ["Base", "Base", "à base"]]]
+];
+const ALIGN_ICON = {
+  Esquerda: "align_left", "Centro X": "align_h_center", Direita: "align_right",
+  Topo: "align_top", "Centro Y": "align_v_center", Base: "align_bottom"
+};
+
 function alignmentSection(node, res, siblings, reference, parentName) {
   const parentLabel = res.parentId ? (parentName || "Pai") : "Tela";
   const options = siblings.map((n, i) => `<option value="${escapeHtml(n.id)}" ${reference === n.id ? "selected" : ""}>${i + 1} · ${escapeHtml(n.name)}</option>`).join("");
+  const row = (caption, items) => `<div class="align-row">
+    <span class="align-caption">${caption}</span>
+    ${items.map(([action, short, title]) => `<button type="button" class="align-btn" data-action="align:${action}" aria-label="Alinhar ${escapeHtml(title)}" title="${escapeHtml(title)}">${icon(ALIGN_ICON[action])}<small>${short}</small></button>`).join("")}
+  </div>`;
   return `<section class="property-section">
     <h3>Alinhar em relação a</h3>
-    <div class="property-grid">
-      <select id="reference">
-        <option value="">${escapeHtml(parentLabel)} (pai)</option>${options}
-      </select>
-      ${["Esquerda", "Topo", "Centro X", "Centro Y", "Direita", "Base"].map(a => `<button type="button" data-action="align:${a}">${a}</button>`).join("")}
+    <div class="property-grid align-grid">
+      <div class="field full">
+        <label for="reference">Referência</label>
+        <select id="reference">
+          <option value="">${escapeHtml(parentLabel)} (pai)</option>${options}
+        </select>
+      </div>
+      ${row(ALIGN_GROUPS[0][0], ALIGN_GROUPS[0][1])}
+      ${row(ALIGN_GROUPS[1][0], ALIGN_GROUPS[1][1])}
+      <p class="hint full">A âncora é ajustada junto.</p>
     </div>
   </section>`;
 }
@@ -100,12 +129,12 @@ function styleSection(node) {
   return `<section class="property-section">
     <h3>Estilo</h3>
     <div class="property-grid">
-      ${inputField("Fundo", "style.background", st.background, "color")}
-      ${inputField("Cor", "style.color", st.color, "color")}
+      ${colorField("Fundo", "style.background", st.background)}
+      ${colorField("Cor", "style.color", st.color)}
       ${stepper("Opacidade", "style.opacity", st.opacity, 1, 0, 100)}
       ${stepper("Cantos", "style.radius", st.radius, 1, 0, 300)}
       ${stepper("Borda", "style.border.width", st.border.width, 1, 0, 50)}
-      ${inputField("Cor da borda", "style.border.color", st.border.color, "color")}
+      ${colorField("Cor da borda", "style.border.color", st.border.color)}
       <button type="button" data-action="clear">Fundo transparente</button>
       ${selectField("Traço", "style.border.style", st.border.style, [["solid", "Contínuo"], ["dashed", "Tracejado"], ["dotted", "Pontilhado"]])}
     </div>
@@ -124,14 +153,27 @@ function spacingSection(node) {
   </section>`;
 }
 
-function textSection(node) {
+function textSection(node, project) {
   const font = node.style.font;
   const text = node.style.text;
   const weightOptions = [["400", "Normal"], ["500", "Médio"], ["600", "Semibold"], ["700", "Negrito"]];
+  const token = node.textStyle && project.theme.typography[node.textStyle] ? node.textStyle : "";
+  const styleOptions = [["", "Livre (sem vínculo)"], ...TEXT_STYLE_KEYS.map(key => [key, `${TEXT_STYLE_LABELS[key]} · ${fmt(project.theme.typography[key].size)} px`])];
+  const overrides = token ? textStyleOverrides(node, project.theme, token) : [];
+  const styleHint = token
+    ? `Vinculado a <strong>${escapeHtml(TEXT_STYLE_LABELS[token])}</strong>.${overrides.length ? ` Sobrescrito em: ${escapeHtml(overrides.join(", "))}.` : " Ajustes no tema atualizam este texto."}`
+    : "Livre: escolha um estilo do tema ou ajuste os campos manualmente.";
   return `<section class="property-section">
     <h3>Texto</h3>
     <div class="property-grid">
       <div class="field full"><label>Conteúdo</label><textarea data-path="props.text" rows="2">${escapeHtml(node.props.text)}</textarea></div>
+      <div class="field full"><label>Estilo do tema</label>
+        <div class="style-row">
+          <select data-path="textStyle" aria-label="Estilo do tema">${styleOptions.map(([v, textLabel]) => `<option value="${escapeHtml(v)}" ${v === token ? "selected" : ""}>${escapeHtml(textLabel)}</option>`).join("")}</select>
+          ${token ? `<button type="button" data-action="theme:edit">Editar tema</button>` : ""}
+        </div>
+        <p class="hint">${styleHint}</p>
+      </div>
       ${selectField("Fonte", "style.font.family", font.family, FONT_OPTIONS)}
       ${stepper("Tamanho avulso", "style.font.size", font.size, 1, 8, 480)}
       ${selectField("Peso", "style.font.weight", font.weight, weightOptions)}
@@ -199,7 +241,7 @@ function screenHtml(project) {
   return `<section class="property-section">
     <h3>Tela</h3>
     <div class="property-grid">
-      ${inputField("Fundo", "canvas.background", project.canvas.background, "color")}
+      ${colorField("Fundo", "canvas.background", project.canvas.background)}
       ${stepper("Grade", "canvas.gridSize", project.canvas.gridSize, 5, 5, 200)}
       <div class="field full"><label>Resolução lógica</label><input value="1920 × 1080 (fixa)" disabled></div>
     </div>
@@ -217,7 +259,7 @@ export function buildPropertiesView({ node, res, project, section, reference, si
   const element = elementSection(node, project, descendants);
   const behavior = behaviorSection(node);
   if (node.type === "text" || node.type === "button") {
-    groups["Texto"] = textSection(node);
+    groups["Texto"] = textSection(node, project);
     groups["Elemento"] = element + behavior;
   } else if (node.type === "icon") {
     groups[typeTab] = element + iconTypographySection(node) + behavior;

@@ -1,7 +1,8 @@
 # Proposta v3.1 — base confiável, depois recursos
 
 Atualizado: 2026-12-17
-Status: aprovada; Etapa 1 implementada na branch `feat/v3.1-etapa1` (ver `docs/DEVCONTEXT.md`). Etapas 2–7 pendentes.
+Status: aprovada. Etapa 1 publicada em `main` (PR #2). Etapa 2 implementada na branch
+`feat/v3.1-etapa2` (ver `docs/DEVCONTEXT.md`). Etapas 3–7 pendentes.
 
 ## 1. Objetivo do produto
 
@@ -60,7 +61,9 @@ editor e TV é garantida por fixtures de conformidade (JSON + caixas esperadas).
 1. **Medidas reais + guias ancoradas**: modos `fixed/wrap/match`, min/max, caixa única, medição
    fiel com fontes locais, guias em SVG e remoção da régua.
 2. **Tipografia e cores**: Título 1–6 + tema editável; paleta circular, hex/nome validado e
-   padrões editáveis.
+   padrões editáveis. *(Implementado na branch `feat/v3.1-etapa2`: painel Tema com os oito
+   estilos, vínculo `textStyle` no nó com sobrescritas, roda cromática com alfa/entrada validada,
+   paleta do tema e recentes; além da correção dos botões `−`/`+` e da aba Alinhar compacta.)*
 3. **Estados e efeitos**: botão, checkbox e radio com estados e transições.
 4. **Componentes e listas**: lista de canais, EPG, card, menu; dados estáticos editáveis.
 5. **Mídia**: imagem/vídeo por URL e asset; player real na prévia.

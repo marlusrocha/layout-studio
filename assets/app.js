@@ -1,18 +1,23 @@
 import {
   LOGICAL_WIDTH, LOGICAL_HEIGHT, STORAGE_KEY, BACKUP_KEY, ANCHORS, clamp,
-  normalizeColor, normalizeFamily, defaultProject, makeNode, normalizeProject,
-  isLegacySchema, anchorFrom
+  normalizeColor, normalizeFamily, defaultProject, defaultTheme, makeNode, normalizeProject,
+  isLegacySchema, anchorFrom, WEIGHTS, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
+  applyTypographyStyle, typographyStyle
 } from "./js/model.js";
 import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js";
 import { createDomMeasurer, ensureFonts } from "./js/measure.js";
 import { ICON_PATHS, icon } from "./js/icons.js";
 import { buildPropertiesView } from "./js/props-view.js";
+import { buildThemeView } from "./js/theme-view.js";
+import { createColorPicker } from "./js/color-picker.js";
+import { parseColor, rgbaToHex } from "./js/color.js";
 import { renderStageView, renderOverlayView } from "./js/stage-view.js";
 import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const HISTORY_LIMIT = 40;
+const RECENT_KEY = "layout-studio-v3-recent-colors";
 
 const stage = $("#stage");
 const stageFrame = $("#stageFrame");
@@ -22,8 +27,30 @@ const drawer = $("#drawer");
 const guides = $("#guides");
 const selectionOverlay = $("#selectionOverlay");
 const propertiesContent = $("#propertiesContent");
+const themeContent = $("#themeContent");
 const layersList = $("#layersList");
 const measurer = createDomMeasurer();
+
+function loadRecentColors() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const value of raw) {
+      const parsed = parseColor(value);
+      if (!parsed) continue;
+      const hex = rgbaToHex(parsed);
+      if (seen.has(hex)) continue;
+      seen.add(hex);
+      out.push(hex);
+      if (out.length >= 8) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 const state = {
   project: defaultProject(),
@@ -32,6 +59,8 @@ const state = {
   section: "Medidas",
   reference: "",
   lastSelectedId: null,
+  themeStyle: "h1",
+  recentColors: loadRecentColors(),
   grid: false,
   snap: true,
   zoom: 1,
@@ -43,10 +72,17 @@ const state = {
   resolved: new Map(),
   pointer: null,
   stepHold: null,
+  stepGuard: null,
   liveEditPath: null,
   revision: 0,
   loaded: false
 };
+
+const colorPicker = createColorPicker({
+  root: $("#colorPicker"),
+  getPalette: () => state.project.theme.palette,
+  getRecent: () => state.recentColors
+});
 
 function hydrateIcons(root = document) {
   for (const el of $$("[data-icon]", root)) {
@@ -199,6 +235,28 @@ function updateSelectionSummary() {
   $("#deleteBtn").disabled = !node;
   $("#duplicateBtn").disabled = !node;
 }
+function saveRecentColors() {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(state.recentColors)); } catch { /* opcional */ }
+}
+function addRecentColor(value) {
+  const parsed = parseColor(value);
+  if (!parsed) return;
+  const hex = rgbaToHex(parsed);
+  state.recentColors = [hex, ...state.recentColors.filter(color => color !== hex)].slice(0, 8);
+  saveRecentColors();
+}
+
+function renderTheme() {
+  if (!themeContent) return;
+  const view = buildThemeView({
+    project: state.project,
+    selectedStyle: state.themeStyle,
+    selectedNode: selectedNode()
+  });
+  state.themeStyle = view.active;
+  themeContent.innerHTML = view.html;
+}
+
 function renderProperties() {
   const node = selectedNode();
   if (!node) {
@@ -279,6 +337,7 @@ function fitStage() {
 function renderAll() {
   renderStage();
   renderProperties();
+  renderTheme();
   renderLayers();
   updateSelectionSummary();
   updateHistoryButtons();
@@ -293,6 +352,7 @@ function setPanelState(name) {
 function setPanel(name) {
   setPanelState(name);
   if (name === "properties") renderProperties();
+  if (name === "theme") renderTheme();
   if (name === "layers") renderLayers();
 }
 function setSelected(id) {
@@ -351,6 +411,15 @@ function setPathValue(path, rawValue, { props = false, layers = false, saveNow =
   let ok = true;
   switch (path) {
     case "name": node.name = String(rawValue ?? ""); break;
+    case "textStyle": {
+      const key = String(rawValue ?? "");
+      if (!key) {
+        delete node.textStyle;
+      } else if (!applyTypographyStyle(node, state.project.theme, key)) {
+        ok = false;
+      }
+      break;
+    }
     case "props.text": node.props.text = String(rawValue ?? ""); break;
     case "props.src": node.props.src = String(rawValue ?? ""); break;
     case "props.icon": if (ICON_PATHS[rawValue]) node.props.icon = rawValue; else ok = false; break;
@@ -419,6 +488,142 @@ function setPathValue(path, rawValue, { props = false, layers = false, saveNow =
   if (!ok) return;
   applyMutation({ props, layers, saveNow });
 }
+// ---------- tema, tipografia e cores ----------
+function setThemePathValue(path, rawValue) {
+  const parts = String(path).split(".");
+  if (parts.length !== 3 || parts[0] !== "typography") return;
+  const [, key, field] = parts;
+  const token = state.project.theme.typography[key];
+  if (!token) return;
+  let value;
+  switch (field) {
+    case "family": value = normalizeFamily(rawValue); break;
+    case "size": { const n = clampTo(rawValue, 8, 240, 2); if (n == null) { renderTheme(); return; } value = n; break; }
+    case "weight": {
+      const w = String(rawValue);
+      if (!WEIGHTS.includes(w)) { renderTheme(); return; }
+      value = w;
+      break;
+    }
+    case "leading": { const n = clampTo(rawValue, 0.5, 4, 3); if (n == null) { renderTheme(); return; } value = n; break; }
+    case "tracking": { const n = clampTo(rawValue, -20, 100, 2); if (n == null) { renderTheme(); return; } value = n; break; }
+    case "transform": {
+      if (!["none", "uppercase", "lowercase", "capitalize"].includes(rawValue)) { renderTheme(); return; }
+      value = rawValue;
+      break;
+    }
+    default: return;
+  }
+  const old = token[field];
+  if (String(old) === String(value)) { renderTheme(); return; }
+  pushHistory();
+  token[field] = value;
+
+  // Atualiza os textos vinculados, preservando campos que já tenham sido sobrescritos no nó.
+  for (const node of state.project.nodes) {
+    if (node.textStyle !== key || !node.style) continue;
+    const font = node.style.font;
+    const text = node.style.text;
+    switch (field) {
+      case "family": if (font.family === old) font.family = value; break;
+      case "size": if (Math.abs(Number(font.size) - Number(old)) < 0.001) font.size = value; break;
+      case "weight": if (String(font.weight) === String(old)) font.weight = value; break;
+      case "leading": if (Math.abs(Number(text.leading) - Number(old)) < 0.001) text.leading = value; break;
+      case "tracking": if (Math.abs(Number(text.tracking) - Number(old)) < 0.001) text.tracking = value; break;
+      case "transform": if (text.transform === old) text.transform = value; break;
+    }
+  }
+  applyMutation({ props: true });
+  renderTheme();
+}
+
+function applyThemeStyle(key) {
+  const node = selectedNode();
+  if (!node || (node.type !== "text" && node.type !== "button")) {
+    toast("Selecione um texto ou botão para aplicar o estilo");
+    return;
+  }
+  if (!typographyStyle(state.project.theme, key)) return;
+  pushHistory();
+  applyTypographyStyle(node, state.project.theme, key);
+  applyMutation({ props: true, layers: true });
+  renderTheme();
+  toast(`Estilo ${TEXT_STYLE_LABELS[key] || key} aplicado`);
+}
+
+function openColorTarget(path) {
+  const current = path.startsWith("canvas.") ? state.project.canvas[path.slice(7)] : getPath(path);
+  const titles = {
+    "canvas.background": "Fundo da tela",
+    "style.background": "Fundo do elemento",
+    "style.color": "Cor do texto/ícone",
+    "style.border.color": "Cor da borda"
+  };
+  colorPicker.open({
+    value: normalizeColor(current, "#000000ff"),
+    title: titles[path] || "Cor",
+    onApply: hex => {
+      pushHistory();
+      setPathValue(path, hex, { props: true });
+      addRecentColor(hex);
+    }
+  });
+}
+
+function openPaletteColor(index) {
+  const palette = state.project.theme.palette;
+  if (!palette[index]) return;
+  colorPicker.open({
+    value: palette[index],
+    title: `Paleta · cor ${index + 1}`,
+    onApply: hex => {
+      pushHistory();
+      palette[index] = normalizeColor(hex);
+      addRecentColor(hex);
+      save(false);
+      renderTheme();
+      toast("Cor da paleta atualizada");
+    }
+  });
+}
+
+function openPaletteAdd() {
+  const fallback = selectedNode()?.style?.background || "#7c6cffff";
+  colorPicker.open({
+    value: fallback,
+    title: "Nova cor da paleta",
+    onApply: hex => {
+      const color = normalizeColor(hex);
+      const palette = state.project.theme.palette;
+      if (palette.includes(color)) { toast("Essa cor já está na paleta"); return; }
+      pushHistory();
+      palette.push(color);
+      if (palette.length > 24) palette.splice(0, palette.length - 24);
+      addRecentColor(color);
+      save(false);
+      renderTheme();
+      toast("Cor adicionada à paleta");
+    }
+  });
+}
+
+function removePaletteColor(index) {
+  const palette = state.project.theme.palette;
+  if (palette.length <= 1 || index < 0 || index >= palette.length) return;
+  pushHistory();
+  palette.splice(index, 1);
+  save(false);
+  renderTheme();
+}
+
+function resetPalette() {
+  pushHistory();
+  state.project.theme.palette = [...defaultTheme().palette];
+  save(false);
+  renderTheme();
+  toast("Paleta restaurada");
+}
+
 function setSizeMode(axis, mode) {
   if (!["fixed", "wrap", "match"].includes(mode)) return;
   const node = selectedNode();
@@ -450,6 +655,12 @@ function setAnchor(anchor) {
   };
   applyMutation({ props: true });
 }
+// Posição do eixo dentro da área útil do pai, respeitando a margem do nó.
+function alignParentTarget(res, axis, ratio) {
+  const margin = Math.max(0, Number(res.node?.style?.margin) || 0);
+  const size = axis === "x" ? res.parentContent.w : res.parentContent.h;
+  return margin + ratio * Math.max(0, size - 2 * margin);
+}
 function alignSelected(action) {
   const node = selectedNode();
   if (!node) return;
@@ -463,7 +674,7 @@ function alignSelected(action) {
     const h = action === "Esquerda" ? 0 : action === "Centro X" ? 0.5 : 1;
     let target;
     if (sibling) target = sibling.relX + h * sibling.w;
-    else target = h * res.parentContent.w;
+    else target = alignParentTarget(res, "x", h);
     const nextAnchor = anchorFrom(h, res.ay);
     const limits = anchorLimits({ ...res, ax: h, ay: res.ay, node });
     node.anchor = nextAnchor;
@@ -475,7 +686,7 @@ function alignSelected(action) {
     const v = action === "Topo" ? 0 : action === "Centro Y" ? 0.5 : 1;
     let target;
     if (sibling) target = sibling.relY + v * sibling.h;
-    else target = v * res.parentContent.h;
+    else target = alignParentTarget(res, "y", v);
     const nextAnchor = anchorFrom(res.ax, v);
     const limits = anchorLimits({ ...res, ax: res.ax, ay: v, node });
     node.anchor = nextAnchor;
@@ -670,32 +881,68 @@ stage.addEventListener("pointerdown", event => {
   if (event.target === stage && !document.body.classList.contains("preview")) setSelected(null);
 });
 
-// ---------- passos (segurar para repetir) ----------
+// ---------- passos (toque simples, toque contínuo e teclado) ----------
+function stepConfig(button) {
+  const path = button?.dataset?.stepPath || "";
+  const delta = Number(button?.dataset?.stepDelta);
+  const min = Number(button?.dataset?.min);
+  const max = Number(button?.dataset?.max);
+  if (!path || ![delta, min, max].every(Number.isFinite)) return null;
+  return { path, delta, min, max };
+}
+function stepBlocked(button) {
+  const config = stepConfig(button);
+  if (!config) return true;
+  return !selectedNode() && !config.path.startsWith("canvas.");
+}
 function applyStep(button) {
-  const path = button.dataset.stepPath;
-  const node = selectedNode();
-  if (!node && !path.startsWith("canvas.")) return;
+  const config = stepConfig(button);
+  if (!config) return false;
+  const { path, delta, min, max } = config;
+  if (!selectedNode() && !path.startsWith("canvas.")) return false;
   const current = Number(getPath(path));
   const base = Number.isFinite(current) ? current : 0;
-  const delta = Number(button.dataset.stepDelta);
-  const min = Number(button.dataset.min);
-  const max = Number(button.dataset.max);
-  if (![delta, min, max].every(Number.isFinite)) return;
   const next = Math.round(clamp(base + delta, min, max) * 1000) / 1000;
+  if (Math.abs(next - base) < 0.0001) return false;
   setPathValue(path, next, { saveNow: false });
   const input = propertiesContent.querySelector(`input[data-path="${path}"]`);
   if (input) input.value = fmt(getPath(path));
+  return true;
 }
-function clearStepHold() {
-  if (!state.stepHold) return;
-  clearTimeout(state.stepHold.timeout);
-  clearInterval(state.stepHold.interval);
-  state.stepHold = null;
+function commitStep() {
   settle();
   save(false);
   renderStage();
   updateSelectionSummary();
   if (state.activePanel === "properties") renderProperties();
+}
+function clearStepHold() {
+  const hold = state.stepHold;
+  if (!hold) return;
+  clearTimeout(hold.timeout);
+  clearInterval(hold.interval);
+  state.stepHold = null;
+  commitStep();
+}
+// Um toque pode chegar como pointerdown, como click ou como os dois: o passo é
+// aplicado uma única vez e o clique que acompanha o mesmo toque é ignorado.
+// Assim o botão continua funcionando quando o pointerdown não é entregue e
+// quando o passo vem do teclado (Enter/Espaço) ou de um click sintético.
+function stepClick(event) {
+  const button = event.target.closest("[data-step-path]");
+  if (!button) return false;
+  event.preventDefault();
+  if (stepBlocked(button)) return true;
+  const config = stepConfig(button);
+  const guard = state.stepGuard;
+  if (guard && guard.path === config.path && Date.now() - guard.at < 1200) {
+    state.stepGuard = null;
+    return true;
+  }
+  pushHistory();
+  applyStep(button);
+  commitStep();
+  return true;
 }
 
 // ---------- eventos do inspetor ----------
@@ -745,13 +992,21 @@ propertiesContent.addEventListener("change", event => {
   setPathValue(path, value, { props: true, layers: path === "name" || path === "props.icon" });
 });
 propertiesContent.addEventListener("click", event => {
+  if (stepClick(event)) return;
   const tab = event.target.closest("#tabs button[data-section]");
   if (tab) { state.section = tab.dataset.section; renderProperties(); return; }
+  const colorButton = event.target.closest("[data-color-path]");
+  if (colorButton) { openColorTarget(colorButton.dataset.colorPath); return; }
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
   const node = selectedNode();
   if (!node) return;
+  if (action === "theme:edit") {
+    state.themeStyle = node.textStyle && TEXT_STYLE_KEYS.includes(node.textStyle) ? node.textStyle : "h1";
+    setPanel("theme");
+    return;
+  }
   if (action.startsWith("anchor:")) { setAnchor(action.slice(7)); return; }
   if (action.startsWith("align:")) { alignSelected(action.slice(6)); return; }
   pushHistory();
@@ -771,11 +1026,12 @@ propertiesContent.addEventListener("click", event => {
 propertiesContent.addEventListener("pointerdown", event => {
   const button = event.target.closest("[data-step-path]");
   if (!button) return;
-  event.preventDefault();
-  if (!selectedNode() && !button.dataset.stepPath.startsWith("canvas.")) return;
+  const config = stepConfig(button);
+  if (!config || stepBlocked(button)) return;
   pushHistory();
-  if (state.stepHold) { clearTimeout(state.stepHold.timeout); clearInterval(state.stepHold.interval); state.stepHold = null; }
+  if (state.stepHold) { clearTimeout(state.stepHold.timeout); clearInterval(state.stepHold.interval); }
   applyStep(button);
+  state.stepGuard = { path: config.path, at: Date.now() };
   state.stepHold = {
     timeout: setTimeout(() => {
       if (!state.stepHold) return;
@@ -786,6 +1042,31 @@ propertiesContent.addEventListener("pointerdown", event => {
 });
 window.addEventListener("pointerup", clearStepHold);
 window.addEventListener("pointercancel", clearStepHold);
+
+// ---------- eventos do painel Tema ----------
+themeContent.addEventListener("click", event => {
+  const styleButton = event.target.closest("[data-theme-style]");
+  if (styleButton) {
+    state.themeStyle = styleButton.dataset.themeStyle;
+    renderTheme();
+    return;
+  }
+  const paletteButton = event.target.closest("[data-palette-index]");
+  if (paletteButton) { openPaletteColor(Number(paletteButton.dataset.paletteIndex)); return; }
+  const removeButton = event.target.closest("[data-palette-remove]");
+  if (removeButton) { removePaletteColor(Number(removeButton.dataset.paletteRemove)); return; }
+  const actionButton = event.target.closest("[data-action]");
+  if (!actionButton) return;
+  const action = actionButton.dataset.action;
+  if (action === "apply-theme-style") applyThemeStyle(state.themeStyle);
+  else if (action === "palette-add") openPaletteAdd();
+  else if (action === "palette-reset") resetPalette();
+});
+themeContent.addEventListener("change", event => {
+  const target = event.target;
+  if (!target.matches("[data-theme-path]")) return;
+  setThemePathValue(target.dataset.themePath, target.value);
+});
 
 // ---------- imagens, camadas e projeto ----------
 function handleImageFile(event) {
@@ -983,16 +1264,16 @@ function createExample() {
   title.position = { x: 40, y: 35 };
   title.index = 0;
   title.props.text = "Nome do canal";
-  title.style.font.size = 42;
   title.style.color = "#ffffffff";
+  applyTypographyStyle(title, state.project.theme, "h3");
   const program = makeNode("text", container.id);
   program.name = "Programa atual";
   program.anchor = "tl";
   program.position = { x: 40, y: 125 };
   program.index = 1;
   program.props.text = "Programa atual · A seguir";
-  program.style.font.size = 32;
   program.style.color = "#d4d7deff";
+  applyTypographyStyle(program, state.project.theme, "h5");
   state.project.nodes.push(player, container, title, program);
   state.project = normalizeProject(state.project);
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#10131a">
   <title>Layout Studio 3.1</title>
-  <link rel="stylesheet" href="./assets/styles.css?v=32">
+  <link rel="stylesheet" href="./assets/styles.css?v=33">
 </head>
 <body>
   <div id="app">
@@ -74,6 +74,11 @@
           <div id="propertiesContent"></div>
         </div>
 
+        <div class="panel" data-panel="theme" hidden>
+          <div class="section-title">Tema</div>
+          <div id="themeContent"></div>
+        </div>
+
         <div class="panel" data-panel="layers" hidden>
           <div class="section-title">Hierarquia</div>
           <div id="layersList" class="layers-list"></div>
@@ -99,9 +104,52 @@
     <nav class="bottom-nav">
       <button class="active" data-tab="insert"><span class="mi" data-icon="add_box"></span><span>Inserir</span></button>
       <button data-tab="properties"><span class="mi" data-icon="tune"></span><span>Editar</span></button>
+      <button data-tab="theme"><span class="mi" data-icon="palette"></span><span>Tema</span></button>
       <button data-tab="layers"><span class="mi" data-icon="layers"></span><span>Camadas</span></button>
       <button data-tab="project"><span class="mi" data-icon="folder"></span><span>Projeto</span></button>
     </nav>
+  </div>
+
+  <div id="colorPicker" class="color-picker" hidden>
+    <button type="button" class="color-backdrop" data-color-close aria-label="Fechar seletor de cor"></button>
+    <section class="color-sheet" role="dialog" aria-modal="true" aria-labelledby="colorPickerTitle">
+      <header class="color-head">
+        <strong id="colorPickerTitle">Cor</strong>
+        <button type="button" class="icon-button" data-color-close aria-label="Fechar seletor">×</button>
+      </header>
+      <div class="color-wheel-wrap">
+        <canvas id="colorWheel" width="220" height="220" aria-label="Roda cromática de matiz e saturação"></canvas>
+        <span id="colorWheelMarker" class="color-wheel-marker" aria-hidden="true"></span>
+      </div>
+      <div class="color-preview-row">
+        <span id="colorPreview" class="color-preview"></span>
+        <div class="color-readout">
+          <strong id="colorHexLabel">#000000ff</strong>
+          <small id="colorRgbLabel"></small>
+        </div>
+      </div>
+      <div class="color-sliders">
+        <label>Luminosidade<input id="colorLightness" type="range" min="0" max="100" step="1" value="50"></label>
+        <label>Transparência<input id="colorAlpha" type="range" min="0" max="100" step="1" value="100"></label>
+      </div>
+      <div class="color-input-row">
+        <input id="colorInput" type="text" autocomplete="off" spellcheck="false" placeholder="#rrggbbaa, rgb(), hsl() ou nome">
+        <button type="button" id="colorInputApply">Validar</button>
+      </div>
+      <p id="colorError" class="hint color-error" hidden></p>
+      <div class="color-palette-block">
+        <span class="color-block-label">Paleta do tema</span>
+        <div id="colorPalette" class="palette-row"></div>
+      </div>
+      <div class="color-palette-block">
+        <span class="color-block-label">Recentes</span>
+        <div id="colorRecent" class="palette-row"></div>
+      </div>
+      <footer class="color-actions">
+        <button type="button" data-color-transparent>Transparente</button>
+        <button type="button" id="colorApply" class="primary">Usar cor</button>
+      </footer>
+    </section>
   </div>
 
   <div class="preview-exit" id="previewExit">
@@ -109,6 +157,6 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./assets/app.js?v=32"></script>
+  <script type="module" src="./assets/app.js?v=33"></script>
 </body>
 </html>

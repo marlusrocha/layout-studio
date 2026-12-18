@@ -4,7 +4,22 @@ Editor visual Web mobile-first para criação de layouts Android/TV a partir do 
 Pipeline: editor → JSON canônico → intermediário (renderizador em runtime) → app Android TV.
 
 ## Estado atual
-A **Etapa 1 da v3.1** está implementada na branch `feat/v3.1-etapa1` (PR #2, com CI verde):
+A **Etapa 2 da v3.1** (tipografia e cores) está na branch `feat/v3.1-etapa2`, sobre a Etapa 1
+publicada em `main` (PR #2, com CI verde):
+
+- painel **Tema** com os oito estilos de texto (Título 1–6, Corpo, Legenda): fonte, tamanho, peso,
+  entrelinha, entre letras e caixa, com prévia e paleta editável;
+- elemento referencia o estilo pelo campo opcional `textStyle` e pode sobrescrever campos; o tema
+  atualiza apenas os textos vinculados que ainda coincidem com o valor antigo;
+- tamanho avulso continua disponível e é avisado como sobrescrita no inspetor;
+- roda cromática (matiz/saturação), luminosidade, alfa, entrada validada (`#rrggbbaa`, `rgb()`,
+  `hsl()` ou nome CSS), paleta do tema e recentes em `localStorage`;
+- botões `−`/`+` funcionam por clique, por toque e por toque contínuo (sem depender só de
+  `pointerdown`), com `commitStep` gravando e redesenhando ao soltar;
+- aba **Alinhar** compacta: referência em uma linha e seis posições separadas (Horizontal/Vertical)
+  com ícone, além da grade 3×3 de âncora com as nove posições destacadas.
+
+A **Etapa 1 da v3.1** (PR #2) trouxe:
 
 - modelo canônico `layout-studio/v3.1` (`version: 4`, `revision` monotônica, cores `#rrggbbaa`);
 - migração automática de projetos `layout-studio/v3` com backup do original em `localStorage`;
@@ -22,8 +37,8 @@ A **Etapa 1 da v3.1** está implementada na branch `feat/v3.1-etapa1` (PR #2, co
 O CI do commit `69906bf` (v3) estava vermelho por regressão de `autoW/autoH`; a Etapa 1 substitui
 esse mecanismo pelos modos `wrap`/`match` e corrige os testes.
 
-Próximas etapas da v3.1 (ver `docs/PROPOSTA_V3.1.md`): tipografia Título 1–6 + paleta circular,
-estados/efeitos, componentes/listas, imagem/vídeo, app Android TV + fixtures, sincronização.
+Próximas etapas da v3.1 (ver `docs/PROPOSTA_V3.1.md`): estados/efeitos, componentes/listas,
+imagem/vídeo, app Android TV + fixtures, sincronização.
 
 Documentos:
 - [`docs/DEVCONTEXT.md`](docs/DEVCONTEXT.md) — memória técnica viva;

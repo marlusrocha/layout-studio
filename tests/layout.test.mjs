@@ -2,8 +2,11 @@
 import assert from "node:assert/strict";
 import {
   SCHEMA, VERSION, ANCHORS, ANCHOR_KEYS,
-  normalizeColor, defaultProject, makeNode, normalizeProject, isLegacySchema
+  normalizeColor, defaultProject, makeNode, normalizeProject, isLegacySchema,
+  defaultTheme, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
+  typographyStyle, applyTypographyStyle, textStyleOverrides
 } from "../assets/js/model.js";
+import { parseColor, rgbaToHex, colorToCss, contrastColor } from "../assets/js/color.js";
 import {
   resolveLayout, settleProject, anchorLimits, fixedBounds, insetOf, isTextType
 } from "../assets/js/layout.js";
@@ -522,6 +525,71 @@ test("fixedBounds limita o campo de tamanho fixo à área disponível", () => {
   assert.deepEqual(fixedBounds({ min: 50, max: 40 }, 500), { min: 50, max: 50 }, "modelo normaliza max<min; UI mantém coerência");
   assert.equal(isTextType("button"), true);
   assert.equal(isTextType("container"), false);
+});
+
+// ---------------------------------------------------------------- cores e tema
+test("cores: hex, rgb(), hsl(), nomes CSS e transparente viram #rrggbbaa", () => {
+  assert.equal(normalizeColor("#F80"), "#ff8800ff");
+  assert.equal(normalizeColor("#ABCDEF"), "#abcdefff");
+  assert.equal(normalizeColor("#1234"), "#11223344");
+  assert.equal(normalizeColor("#11223344"), "#11223344");
+  assert.equal(normalizeColor("transparent"), "#00000000");
+  assert.equal(normalizeColor("rgb(255, 128, 0)"), "#ff8000ff");
+  assert.equal(normalizeColor("rgba(255, 128, 0, 0.5)"), "#ff800080");
+  assert.equal(normalizeColor("rgb(100 100 100 / 50%)"), "#64646480");
+  assert.equal(normalizeColor("hsl(30, 100%, 50%)"), "#ff8000ff");
+  assert.equal(normalizeColor("hsl(30deg 100% 50% / 25%)"), "#ff800040");
+  assert.equal(normalizeColor("rebeccapurple"), "#663399ff");
+  assert.equal(normalizeColor("ROSYBROWN"), "#bc8f8fff");
+  assert.equal(normalizeColor("não é cor", "#01020304"), "#01020304");
+  assert.equal(parseColor("rgb(1, 2, 3)").g, 2);
+  assert.equal(rgbaToHex({ r: 255, g: 0, b: 0, a: 0 }), "#ff000000");
+  assert.equal(colorToCss("#ff000080"), "rgba(255, 0, 0, 0.502)");
+  assert.equal(contrastColor("#ffffffff"), "#10131aff");
+  assert.equal(contrastColor("#10131aff"), "#ffffffff");
+});
+
+test("tema: estilo do texto vincula o nó e sobrescritas são detectadas", () => {
+  const theme = defaultTheme();
+  assert.equal(TEXT_STYLE_KEYS.length, 8);
+  for (const key of TEXT_STYLE_KEYS) {
+    assert.ok(TEXT_STYLE_LABELS[key], `rótulo para ${key}`);
+    const style = typographyStyle(theme, key);
+    assert.ok(style.size >= 8 && style.size <= 240, `tamanho válido em ${key}`);
+  }
+  const node = makeNode("text", null);
+  assert.equal(applyTypographyStyle(node, theme, "h2"), true);
+  assert.equal(node.textStyle, "h2");
+  const h2 = typographyStyle(theme, "h2");
+  assert.equal(node.style.font.size, h2.size);
+  assert.equal(node.style.font.weight, h2.weight);
+  assert.equal(node.style.text.leading, h2.leading);
+  assert.deepEqual(textStyleOverrides(node, theme, "h2"), []);
+  node.style.font.size = h2.size + 6;
+  assert.deepEqual(textStyleOverrides(node, theme, "h2"), ["tamanho"]);
+  assert.equal(applyTypographyStyle(node, theme, "inexistente"), false);
+  assert.equal(textStyleOverrides(node, theme, "h2").length, 1, "sobrescrita continua registrada");
+});
+
+test("tema: normalização mantém tipografia, paleta e vínculo válido", () => {
+  const project = normalizeProject({
+    schema: SCHEMA, version: VERSION,
+    theme: { typography: { h1: { size: 999, weight: "900", family: "Arial" } }, palette: ["red", "inválida", "#0f0"] },
+    nodes: [
+      { id: "t", type: "text", props: { text: "a" }, textStyle: "h3" },
+      { id: "c", type: "container", props: { text: "" }, textStyle: "h1" }
+    ]
+  });
+  assert.equal(project.theme.typography.h1.size, 240, "tamanho limitado");
+  assert.equal(project.theme.typography.h1.weight, "700", "peso inválido volta ao padrão");
+  assert.equal(project.theme.typography.h1.family, "roboto", "fonte desconhecida volta ao padrão");
+  assert.deepEqual(project.theme.palette, ["#ff0000ff", "#00ff00ff"], "paleta normalizada e inválida descartada");
+  const text = project.nodes.find(n => n.id === "t");
+  assert.equal(text.textStyle, "h3", "vínculo de texto preservado");
+  const container = project.nodes.find(n => n.id === "c");
+  assert.equal(container.textStyle, undefined, "vínculo inválido removido");
+  const empty = normalizeProject({ schema: SCHEMA, version: VERSION, nodes: [] });
+  assert.deepEqual(empty.theme.palette, defaultTheme().palette, "paleta padrão quando ausente");
 });
 
 let failed = 0;
