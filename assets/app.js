@@ -3,17 +3,17 @@ import {
   normalizeColor, normalizeFamily, defaultProject, defaultTheme, makeNode, normalizeProject,
   isLegacySchema, anchorFrom, WEIGHTS, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
   applyTypographyStyle, typographyStyle, STATE_KEYS, STATE_LABELS
-} from "./js/model.js?v=37";
-import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=37";
-import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=37";
-import { ICON_PATHS, icon } from "./js/icons.js?v=37";
-import { buildPropertiesView } from "./js/props-view.js?v=37";
-import { buildThemeView } from "./js/theme-view.js?v=37";
-import { createColorPicker } from "./js/color-picker.js?v=37";
-import { parseColor, rgbaToHex } from "./js/color.js?v=37";
-import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=37";
-import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=37";
-import { registerPwa } from "./js/pwa.js?v=37";
+} from "./js/model.js?v=38";
+import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=38";
+import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=38";
+import { ICON_PATHS, icon } from "./js/icons.js?v=38";
+import { buildPropertiesView } from "./js/props-view.js?v=38";
+import { buildThemeView } from "./js/theme-view.js?v=38";
+import { createColorPicker } from "./js/color-picker.js?v=38";
+import { parseColor, rgbaToHex } from "./js/color.js?v=38";
+import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=38";
+import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=38";
+import { registerPwa } from "./js/pwa.js?v=38";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];

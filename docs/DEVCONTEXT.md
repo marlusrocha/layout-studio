@@ -284,7 +284,8 @@ sobreposição de seleção na mesma etapa (ver abaixo).
 ### PWA instalável (aplicativo do Chrome)
 - Pedido do usuário: instalar pelo Chrome e abrir em tela cheia ao tocar no link, como app.
 - `manifest.webmanifest` na raiz: `name`/`short_name`, `id`/`start_url` (`./?source=pwa`) e `scope` (`./`),
-  `display: standalone` com `display_override: ["fullscreen","standalone"]`, `theme_color`/`background_color`,
+  `display: standalone` sem `display_override` (as barras do sistema ficam visíveis; ajuste v3.1.5),
+  `theme_color`/`background_color`,
   `launch_handler.client_mode: "navigate-existing"`, `handle_links: "preferred"` e ícones `any` 192/512 +
   `maskable` 512 (mais `apple-touch-icon` 180). Ícones PNG gerados em `assets/icons/`.
 - `sw.js` na raiz, escopo `./`: `install` pré-cacheia o `CORE` versionado com `cache: "reload"` e chama
@@ -310,8 +311,8 @@ sobreposição de seleção na mesma etapa (ver abaixo).
 - Verificação auxiliar local (jsdom em `/tmp`, fora do repositório) confirmou: clique +/−, toque, toque+click sem duplicação, repetição ao segurar, seis botões de alinhamento com ícones, fluxo do Tema com sobrescrita preservada e seletor de cor abrindo/fechando.
 
 ## Etapa 3 v3.1 — estados e efeitos (branch `feat/v3.1-etapa3`)
-Estado: implementada na branch `feat/v3.1-etapa3` (marca `v3.1.4`, cache `?v=37`), com validação
-local verde. Publicação segue o fluxo de PR + `Static validation` no GitHub Actions.
+Estado: publicada em `main` (PR #7, marca `v3.1.4`, cache `?v=37`; depois ajustada para `v3.1.5`,
+`?v=38`). Publicação segue o fluxo de PR + `Static validation` no GitHub Actions.
 
 ### Modelo
 - Novos tipos `checkbox` e `radio` no catálogo (comportamento de botão com rótulo; a lista virá na
@@ -377,3 +378,17 @@ local verde. Publicação segue o fluxo de PR + `Static validation` no GitHub Ac
   `focused` = foco do D-pad, `pressed` = pressionar, `selected` = alternado, `disabled` = desabilitado.
 - Etapas 4–7 da v3.1 (componentes/listas, mídia, app Android TV + fixtures, sincronização)
   permanecem pendentes.
+
+## Ajuste de exibição mobile — v3.1.5 (cache `?v=38`)
+Estado: publicado. Pedido do usuário: o editor **não deve ocupar todo o espaço vertical**; a barra
+de notificação (status bar) e a barra de navegação do celular têm de ficar visíveis.
+
+- `manifest.webmanifest`: removido `display_override: ["fullscreen","standalone"]`; permanece só
+  `display: "standalone"` (janela própria, com as barras do sistema visíveis). A prévia em
+  paisagem continua usando Fullscreen API (modo prévia, não o editor).
+- `assets/styles.css`: `--safe-top: env(safe-area-inset-top)`; `#app` ganha
+  `padding-top: var(--safe-top)` e laterais `safe-area-inset-*`, com fundo `var(--bg)`; `.toast` e
+  `.preview-exit` deslocam por `--safe-top`; `.bottom-nav` já reservava `--safe-bottom`
+  (`max(8px, env(safe-area-inset-bottom))`); no modo prévia `#app` zera o padding.
+- `tests/pwa.test.mjs`: exige `display: "standalone"` e nenhum `fullscreen` em `display_override`.
+- Marca `v3.1.5`, cache `?v=38` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`.
