@@ -4,11 +4,12 @@ import {
   SCHEMA, VERSION, ANCHORS, ANCHOR_KEYS,
   normalizeColor, defaultProject, makeNode, normalizeProject, isLegacySchema,
   defaultTheme, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
-  typographyStyle, applyTypographyStyle, textStyleOverrides
+  typographyStyle, applyTypographyStyle, textStyleOverrides,
+  normalizeStyle, STATE_KEYS, STATE_LABELS, normalizeStates, normalizeTransition
 } from "../assets/js/model.js";
 import { parseColor, rgbaToHex, colorToCss, contrastColor } from "../assets/js/color.js";
 import {
-  resolveLayout, settleProject, anchorLimits, fixedBounds, insetOf, isTextType
+  resolveLayout, settleProject, anchorLimits, fixedBounds, insetOf, isTextType, controlExtras
 } from "../assets/js/layout.js";
 
 // Medidor determinístico que imita o medidor DOM:
@@ -590,6 +591,106 @@ test("tema: normalização mantém tipografia, paleta e vínculo válido", () =>
   assert.equal(container.textStyle, undefined, "vínculo inválido removido");
   const empty = normalizeProject({ schema: SCHEMA, version: VERSION, nodes: [] });
   assert.deepEqual(empty.theme.palette, defaultTheme().palette, "paleta padrão quando ausente");
+});
+
+// ---------------------------------------------------------------- Etapa 3: estados e efeitos
+test("estados: normalização, limites e transition", () => {
+  assert.deepEqual(STATE_KEYS, ["normal", "focused", "pressed", "selected", "disabled"]);
+  for (const key of STATE_KEYS) assert.ok(STATE_LABELS[key], `rótulo de ${key}`);
+  const st = normalizeStates({
+    focused: {
+      background: "red", color: "#fff", opacity: 999, scale: 5,
+      shadow: 999, radius: -3, extra: 1,
+      border: { width: 0, color: "blue", style: "dashed" }
+    },
+    pressed: { opacity: -5 },
+    disabled: {},
+    unknown: { background: "red" },
+    normal: "não-objeto"
+  });
+  assert.ok(st.focused, "focused retido");
+  assert.equal(st.focused.background, "#ff0000ff", "fundo normalizado");
+  assert.equal(st.focused.color, "#ffffffff", "cor normalizada");
+  assert.equal(st.focused.opacity, 100, "opacidade limitada a 100");
+  assert.equal(st.focused.scale, 2, "escala limitada a 2");
+  assert.equal(st.focused.shadow, 100, "sombra limitada a 100");
+  assert.equal(st.focused.radius, 0, "cantos nunca negativos");
+  assert.deepEqual(st.focused.border, { width: 0, color: "#0000ffff", style: "dashed" }, "borda parcial normalizada");
+  assert.equal(st.focused.extra, undefined, "campo desconhecido descartado");
+  assert.equal(st.pressed.opacity, 0, "opacidade negativa vai a 0");
+  assert.equal(st.disabled, undefined, "estado vazio removido");
+  assert.equal(st.unknown, undefined, "estado fora da allowlist removido");
+  assert.equal(st.normal, undefined, "estado não-objeto removido");
+
+  assert.equal(normalizeTransition(140), 140, "transição aceita");
+  assert.equal(normalizeTransition(-5), 0, "transição negativa zerada");
+  assert.equal(normalizeTransition(99999), 5000, "transição limitada a 5000");
+  assert.equal(normalizeTransition("abc"), 0, "transição inválida zerada");
+  assert.equal(normalizeTransition(""), 0, "transição vazia zerada");
+});
+
+test("checkbox e radio: defaults, efeitos e medida wrap com controle", () => {
+  const check = makeNode("checkbox");
+  assert.equal(check.name, "Checkbox");
+  assert.equal(check.props.checked, false);
+  assert.equal(check.props.group, "");
+  assert.equal(check.props.text, "Marcar");
+  assert.equal(check.width.mode, "wrap");
+  assert.equal(check.height.mode, "wrap");
+  const radio = makeNode("radio");
+  assert.equal(radio.name, "Radio");
+  assert.equal(radio.props.text, "Escolher");
+  assert.equal(isTextType("checkbox"), false, "checkbox não é texto puro no layout");
+  assert.equal(isTextType("radio"), false, "radio não é texto puro no layout");
+  assert.equal(makeNode("text").style.effects.shadow.blur, 0, "sombra padrão sem desfoque");
+
+  assert.deepEqual(controlExtras(check, 34), { w: 57, h: 43 }, "controle + espaço para fonte 34");
+  assert.deepEqual(controlExtras(check, 24), { w: 40, h: 30 }, "controle + espaço para fonte 24");
+
+  const { resolved } = layout([{
+    id: "cb", type: "checkbox", anchor: "tl", position: { x: 20, y: 20 },
+    width: { mode: "wrap" }, height: { mode: "wrap" },
+    style: { padding: 10, font: { family: "roboto", size: 34, weight: "400", style: "normal" }, text: { leading: 1.2, wrap: "none" } },
+    props: { text: "Marcar" }
+  }]);
+  const cb = resolved.get("cb");
+  near(cb.w, 179, "largura wrap = rótulo + controle + gap + padding", 0.5);
+  near(cb.h, 63, "altura wrap abraça o controle", 0.5);
+  assert.equal(cb.node.props.checked, false);
+});
+
+test("estados: persistência normalizada no projeto", () => {
+  const project = normalizeProject({
+    schema: SCHEMA, version: VERSION,
+    nodes: [
+      {
+        id: "b", type: "button", props: { text: "Ok" },
+        states: { focused: { background: "#3a356fff", scale: 1.06, shadow: 18 } },
+        transition: 140
+      },
+      { id: "c", type: "checkbox", props: { text: "Marcar", checked: true, group: "opcoes" } },
+      { id: "c2", type: "radio", props: { text: "A" } }
+    ]
+  });
+  const b = project.nodes.find(n => n.id === "b");
+  assert.deepEqual(b.states.focused, { background: "#3a356fff", scale: 1.06, shadow: 18 }, "estado focado preservado");
+  assert.equal(b.transition, 140, "transição preservada");
+  const c = project.nodes.find(n => n.id === "c");
+  assert.equal(c.props.checked, true, "checkbox marcado");
+  assert.equal(c.props.group, "opcoes", "grupo preservado");
+  const c2 = project.nodes.find(n => n.id === "c2");
+  assert.equal(c2.props.checked, false, "radio começa desmarcado");
+  assert.equal(c2.props.group, "", "grupo vazio por padrão");
+});
+
+test("efeitos: sombra normalizada no estilo", () => {
+  const st = normalizeStyle({ effects: { shadow: { blur: 18, color: "#00000066", x: 4, y: 8 } } });
+  assert.equal(st.effects.shadow.blur, 18);
+  assert.equal(st.effects.shadow.color, "#00000066");
+  assert.equal(st.effects.shadow.x, 4);
+  assert.equal(st.effects.shadow.y, 8);
+  const d = normalizeStyle({});
+  assert.equal(d.effects.shadow.blur, 0, "padrão sem desfoque");
 });
 
 let failed = 0;

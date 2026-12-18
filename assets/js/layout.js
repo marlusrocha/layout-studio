@@ -1,6 +1,6 @@
 // Motor de layout puro (sem DOM). Recebe o projeto e um medidor de texto.
 // Resolve caixas em coordenadas lógicas de canvas 1920x1080.
-import { ANCHORS, LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js?v=36";
+import { ANCHORS, LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js?v=37";
 
 const TEXT_TYPES = new Set(["text", "button"]);
 const MIN_FONT_SIZE = 8;
@@ -39,6 +39,14 @@ function intrinsicSize(node, fontSize) {
   if (node.type === "player") return { w: 640, h: 360 };
   if (node.type === "image") return { w: 360, h: 220 };
   return { w: 0, h: 0 };
+}
+
+// Checkbox/radio renderizam um controle (quadrado/círculo) + espaço + rótulo.
+export function controlExtras(node, fontSize) {
+  if (node.type !== "checkbox" && node.type !== "radio") return { w: 0, h: 0 };
+  const size = Math.max(16, Math.round(fontSize * 1.25));
+  const gap = Math.max(6, Math.round(fontSize * 0.4));
+  return { w: size + gap, h: size };
 }
 
 /**
@@ -123,6 +131,9 @@ export function resolveLayout(project, measurer) {
           };
           const kids = resolveChildren(node, provisional);
           natural = extentOf(kids).right + 2 * ins;
+        } else if (type === "checkbox" || type === "radio") {
+          const extras = controlExtras(node, baseFontSize);
+          natural = safeMeasure(node, null, baseFontSize).w + extras.w + 2 * ins;
         } else {
           natural = intrinsic.w + 2 * ins;
         }
@@ -148,6 +159,11 @@ export function resolveLayout(project, measurer) {
           };
           const kids = resolveChildren(node, provisional);
           natural = extentOf(kids).bottom + 2 * ins;
+        } else if (type === "checkbox" || type === "radio") {
+          const extras = controlExtras(node, baseFontSize);
+          const labelW = Math.max(0, w - 2 * ins - extras.w);
+          const labelH = safeMeasure(node, Math.max(1, labelW), baseFontSize).h;
+          natural = Math.max(labelH, extras.h) + 2 * ins;
         } else {
           natural = intrinsic.h + 2 * ins;
         }

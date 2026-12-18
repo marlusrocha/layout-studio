@@ -1,7 +1,7 @@
 // Service worker do Layout Studio: permite instalar como app e abrir em tela cheia.
 // Estratégia: rede primeiro (sem cache HTTP) e cache versionado só como reserva offline.
 // Assim uma publicação nova aparece na próxima abertura online, sem ficar presa no cache.
-const VERSION = "36";
+const VERSION = "37";
 const CACHE = `layout-studio-${VERSION}`;
 const BASE = self.location.href;
 const absolute = path => new URL(path, BASE).href;
@@ -11,19 +11,19 @@ const CORE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./assets/styles.css?v=36",
-  "./assets/app.js?v=36",
-  "./assets/js/pwa.js?v=36",
-  "./assets/js/model.js?v=36",
-  "./assets/js/layout.js?v=36",
-  "./assets/js/measure.js?v=36",
-  "./assets/js/icons.js?v=36",
-  "./assets/js/props-view.js?v=36",
-  "./assets/js/theme-view.js?v=36",
-  "./assets/js/color-picker.js?v=36",
-  "./assets/js/color.js?v=36",
-  "./assets/js/stage-view.js?v=36",
-  "./assets/js/format.js?v=36",
+  "./assets/styles.css?v=37",
+  "./assets/app.js?v=37",
+  "./assets/js/pwa.js?v=37",
+  "./assets/js/model.js?v=37",
+  "./assets/js/layout.js?v=37",
+  "./assets/js/measure.js?v=37",
+  "./assets/js/icons.js?v=37",
+  "./assets/js/props-view.js?v=37",
+  "./assets/js/theme-view.js?v=37",
+  "./assets/js/color-picker.js?v=37",
+  "./assets/js/color.js?v=37",
+  "./assets/js/stage-view.js?v=37",
+  "./assets/js/format.js?v=37",
   "./assets/fonts/roboto.woff2",
   "./assets/fonts/roboto-condensed.woff2",
   "./assets/fonts/montserrat.woff2",

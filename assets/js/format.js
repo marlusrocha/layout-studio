@@ -29,10 +29,12 @@ export const MODE_OPTIONS = [
 
 export const TYPE_LABELS = {
   text: "Elemento", button: "Elemento", icon: "Ícone",
-  image: "Imagem", container: "Contêiner", player: "Player"
+  image: "Imagem", container: "Contêiner", player: "Player",
+  checkbox: "Checkbox", radio: "Radio"
 };
 
 export const TYPE_ICONS = {
   text: "title", button: "smart_button", icon: "star",
-  image: "image", container: "crop_free", player: "live_tv"
+  image: "image", container: "crop_free", player: "live_tv",
+  checkbox: "check_box", radio: "radio_button_checked"
 };

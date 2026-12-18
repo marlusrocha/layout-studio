@@ -1,9 +1,9 @@
 // Renderização do palco (nós) e das sobreposições (grade, seleção, guias ancoradas e cotas).
-import { LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js?v=36";
-import { isTextType } from "./layout.js?v=36";
-import { fontStack } from "./measure.js?v=36";
-import { ICON_PATHS } from "./icons.js?v=36";
-import { fmtInt } from "./format.js?v=36";
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT, clamp } from "./model.js?v=37";
+import { isTextType } from "./layout.js?v=37";
+import { fontStack } from "./measure.js?v=37";
+import { ICON_PATHS } from "./icons.js?v=37";
+import { fmtInt } from "./format.js?v=37";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -25,8 +25,27 @@ function buildIconSvg(name, size, className = "node-icon") {
   return svg;
 }
 
+// Estilo efetivo: base do nó + sobrescritas do estado simulado no palco.
+function effectiveStyle(node, activeState) {
+  const st = node.style || {};
+  const ov = activeState || null;
+  const border = { ...(st.border || { width: 0, color: "#ffffffff", style: "solid" }) };
+  if (ov && ov.border && typeof ov.border === "object") Object.assign(border, ov.border);
+  const baseShadow = Math.max(0, Number(st.effects?.shadow?.blur) || 0);
+  return {
+    background: ov?.background ?? st.background,
+    color: ov?.color ?? st.color,
+    opacity: ov?.opacity ?? st.opacity,
+    radius: ov?.radius ?? st.radius,
+    border,
+    scale: ov?.scale ?? 1,
+    shadow: ov?.shadow != null ? Math.max(0, Number(ov.shadow) || 0) : baseShadow,
+    shadowColor: ov?.shadow != null ? "#00000066" : (st.effects?.shadow?.color || "#00000066")
+  };
+}
+
 export function renderStageView(ctx) {
-  const { stage, project, resolved, selectedId, preview, childrenOf, onNodePointerDown } = ctx;
+  const { stage, project, resolved, selectedId, previewState, previewNodeId, preview, childrenOf, onNodePointerDown } = ctx;
   stage.replaceChildren();
   stage.style.backgroundColor = project.canvas.background;
 
@@ -34,8 +53,11 @@ export function renderStageView(ctx) {
     const res = resolved.get(node.id);
     if (!res) return null;
     const st = node.style;
+    // Estado simulado no palco: só o nó em edição recebe as sobrescritas visuais.
+    const activeState = node.id === previewNodeId && previewState ? node.states?.[previewState] : null;
+    const eff = effectiveStyle(node, activeState);
     const el = document.createElement("div");
-    el.className = `node type-${node.type}${node.id === selectedId ? " selected" : ""}${node.locked ? " locked" : ""}`;
+    el.className = `node type-${node.type}${node.id === selectedId ? " selected" : ""}${node.locked ? " locked" : ""}${activeState ? ` state-${previewState}` : ""}`;
     el.dataset.id = node.id;
     if (!node.visible) el.hidden = true;
 
@@ -54,12 +76,17 @@ export function renderStageView(ctx) {
       top: `${top}px`,
       width: `${res.w}px`,
       height: `${res.h}px`,
-      opacity: String(clamp(Number(st.opacity) || 0, 0, 100) / 100),
-      background: st.background,
-      color: st.color,
-      borderRadius: `${Number(st.radius) || 0}px`,
-      border: `${Number(st.border?.width) || 0}px ${st.border?.style || "solid"} ${st.border?.color || "#ffffffff"}`
+      opacity: String(clamp(Number(eff.opacity) || 0, 0, 100) / 100),
+      background: eff.background,
+      color: eff.color,
+      borderRadius: `${Number(eff.radius) || 0}px`,
+      border: `${Number(eff.border?.width) || 0}px ${eff.border?.style || "solid"} ${eff.border?.color || "#ffffffff"}`,
+      transform: eff.scale !== 1 ? `scale(${eff.scale})` : "none",
+      transformOrigin: "50% 50%"
     });
+    if (eff.shadow > 0) {
+      el.style.boxShadow = `0 ${Math.max(1, Math.round(eff.shadow / 2))}px ${eff.shadow}px ${eff.shadowColor}`;
+    }
 
     const content = document.createElement("div");
     content.className = "node-content";
@@ -136,6 +163,55 @@ export function renderStageView(ctx) {
         placeholder.style.opacity = ".55";
         content.append(placeholder);
       }
+    } else if (node.type === "checkbox" || node.type === "radio") {
+      const isCheck = node.type === "checkbox";
+      const size = Math.max(16, Math.round(res.fontSize * 1.25));
+      const gap = Math.max(6, Math.round(res.fontSize * 0.4));
+      const color = eff.color;
+      const control = document.createElement("span");
+      control.className = `node-control ${isCheck ? "check" : "radio"}`;
+      const borderW = Math.max(1, Math.round(size * 0.11));
+      Object.assign(control.style, {
+        width: `${size}px`,
+        height: `${size}px`,
+        flex: "none",
+        borderRadius: isCheck ? `${Math.max(2, Math.round(size * 0.2))}px` : "50%",
+        border: `${borderW}px solid ${color}`
+      });
+      if (node.props?.checked) {
+        control.classList.add("checked");
+        control.style.background = color;
+        if (isCheck) {
+          const mark = svgEl("svg", { viewBox: "0 0 24 24", class: "node-check" });
+          mark.append(svgEl("path", {
+            d: "M5 12.5l4.5 4.5L19 7.5", fill: "none",
+            stroke: "#fff", "stroke-width": "3.2",
+            "stroke-linecap": "round", "stroke-linejoin": "round"
+          }));
+          control.append(mark);
+        }
+      }
+      const label = document.createElement("span");
+      label.className = "text-block label-block";
+      label.textContent = String(node.props?.text ?? "");
+      const leading = Number(st.text?.leading) > 0 ? Number(st.text.leading) : 1.2;
+      Object.assign(label.style, {
+        fontFamily: fontStack(st.font?.family),
+        fontSize: `${res.fontSize}px`,
+        fontWeight: String(st.font?.weight || "400"),
+        fontStyle: st.font?.style === "italic" ? "italic" : "normal",
+        lineHeight: String(leading),
+        letterSpacing: `${Number(st.text?.tracking) || 0}px`,
+        textTransform: st.text?.transform || "none",
+        textDecoration: st.text?.decoration === "none" ? "none" : (st.text?.decoration || "none"),
+        whiteSpace: "pre",
+        overflow: "hidden"
+      });
+      content.style.flexDirection = "row";
+      content.style.alignItems = "center";
+      content.style.justifyContent = (st.text?.align === "center" ? "center" : st.text?.align === "right" ? "flex-end" : "flex-start");
+      content.style.gap = `${gap}px`;
+      content.append(control, label);
     } else {
       content.style.justifyContent = "center";
       content.style.alignItems = "center";
