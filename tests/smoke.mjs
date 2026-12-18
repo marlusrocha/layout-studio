@@ -43,7 +43,7 @@ const checks = [
   ["undo/redo", app.includes("function undo()") && app.includes("function redo()")],
   ["importação/exportação JSON", app.includes("function exportProject()") && app.includes("async function importProject")],
   ["erro de importação preserva projeto", app.includes("Importação falhou")],
-  ["sem service worker", !html.includes("serviceWorker") && !app.includes("serviceWorker") && !css.includes("serviceWorker")],
+  ["PWA instalável", html.includes('rel="manifest"') && fs.existsSync("manifest.webmanifest") && fs.existsSync("sw.js") && app.includes("./js/pwa.js") && fs.existsSync("assets/icons/icon-192.png") && fs.existsSync("assets/icons/icon-512.png")],
   ["layout responsivo", css.includes("@media") && css.includes(".workspace") && html.includes("viewport-fit=cover")],
   ["prévia com saída por fullscreen", app.includes("fullscreenchange") && app.includes("exitPreview") && html.includes('id="previewExit"')],
   ["módulos presentes", ["format.js", "icons.js", "props-view.js", "stage-view.js", "color.js", "color-picker.js", "theme-view.js"].every(f => fs.existsSync(path.join("assets/js", f)))],

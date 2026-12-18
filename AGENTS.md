@@ -67,12 +67,22 @@ Alvos primários:
 - Futuro exibidor Android TV/TV Stick pela rede local.
 
 ## Cache/PWA
-A v3 começa deliberadamente sem service worker. O editor legado teve regressões de cache e versões antigas persistentes. PWA só deve voltar quando houver estratégia testada de atualização e invalidação.
+O editor é instalável como PWA (`manifest.webmanifest` + `sw.js` com escopo `./`), aberto em tela cheia
+pelo app instalado do Chrome. O legado teve regressões de cache/versões antigas persistentes; por
+isso o service worker **não** usa cache-first:
+- `sw.js` usa rede primeiro com `cache: "no-store"` e cache versionado como reserva offline;
+- o cache é versionado por `VERSION`/`?v=` e caches antigos são apagados no `activate`;
+- `assets/js/pwa.js` registra o SW com `updateViaCache: "none"` e recarrega uma vez quando um novo
+  SW assume o controle;
+- toda publicação que mudar HTML, CSS, JS ou `sw.js` deve subir a mesma versão em
+  `index.html`, nos imports ESM (`?v=N`), no `CORE`/`VERSION` de `sw.js` e no texto de versão do topo.
+Testes: `tests/pwa.test.mjs` valida manifesto, ícones PNG, CORE, service worker e versão única.
 
 ## Validação
 O workflow `Static validation` deve:
-- executar `node --check` em `assets/app.js`, `assets/js/*.js` e `tests/*.mjs`;
+- executar `node --check` em `assets/app.js`, `assets/js/*.js`, `sw.js` e `tests/*.mjs`;
 - executar `node tests/layout.test.mjs` (motor de layout, âncoras, shrink, migração);
+- executar `node tests/pwa.test.mjs` (manifesto, ícones, service worker, versão do cache);
 - executar `node tests/smoke.mjs` (inclui `tests/mobile.mjs` no CI);
 - servir por HTTP local e verificar módulos, fontes e ausência de régua fixa.
 

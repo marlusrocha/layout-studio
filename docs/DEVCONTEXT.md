@@ -1,6 +1,6 @@
 # DevContext — Layout Studio v3
 
-Atualizado: 2026-12-17
+Atualizado: 2026-12-18
 
 ## Objetivo
 Editor visual Web, operado principalmente pelo celular, para criação de layouts 16:9 reutilizáveis em aplicativos Android. Em etapa posterior, um aplicativo exibidor na TV Stick receberá e renderizará mudanças em tempo real.
@@ -277,10 +277,34 @@ sobreposição de seleção na mesma etapa (ver abaixo).
   falha se algum import relativo ficar sem query. A marca no topo mostra `v3.1.2` para confirmar a
   versão carregada; para forçar a troca do HTML em cache, abrir a página com `?v=35` ou atualizar
   após o cache expirar.
+- Com o PWA, `index.html`/imports/`sw.js` subiram para `?v=36` (marca `v3.1.3`). O service worker
+  assume o cache a partir da instalação e usa rede primeiro sem cache HTTP; o `?v=36` também é
+  verificado pelo `tests/pwa.test.mjs`.
+
+### PWA instalável (aplicativo do Chrome)
+- Pedido do usuário: instalar pelo Chrome e abrir em tela cheia ao tocar no link, como app.
+- `manifest.webmanifest` na raiz: `name`/`short_name`, `id`/`start_url` (`./?source=pwa`) e `scope` (`./`),
+  `display: standalone` com `display_override: ["fullscreen","standalone"]`, `theme_color`/`background_color`,
+  `launch_handler.client_mode: "navigate-existing"`, `handle_links: "preferred"` e ícones `any` 192/512 +
+  `maskable` 512 (mais `apple-touch-icon` 180). Ícones PNG gerados em `assets/icons/`.
+- `sw.js` na raiz, escopo `./`: `install` pré-cacheia o `CORE` versionado com `cache: "reload"` e chama
+  `skipWaiting()`; `activate` apaga caches de outras versões e chama `clients.claim()`; `fetch` é
+  **rede primeiro com `cache: "no-store"`** para mesma origem/escopo, grava a resposta no cache da versão
+  e só usa o cache como fallback offline (navegação cai para `index.html`).
+- `assets/js/pwa.js`: registra `./sw.js` com `updateViaCache: "none"`, chama `reg.update()` e recarrega uma
+  vez em `controllerchange` quando já havia um controller (evita módulos antigos em memória na atualização).
+- `index.html` anuncia o manifesto, favicon/apple-touch-icon e `mobile-web-app-capable`; mostra `v3.1.3`.
+- Versão única `?v=36` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`. `tests/pwa.test.mjs`
+  valida manifesto, dimensões reais dos PNGs, existência dos arquivos do `CORE`, estratégia do SW e
+  consistência de versão; o CI executa o teste e o HTTP smoke baixa manifesto, SW, `pwa.js` e ícones.
+- Observação de uso: no Android, após instalar, o Chrome abre links do escopo no app instalado; se não
+  abrir, habilitar "Abrir links compatíveis" nas informações do app. Offline funciona depois de uma visita
+  online (cache da versão atual).
 
 ### Validação local
-- `for f in assets/app.js assets/js/*.js tests/*.mjs; do node --check "$f"; done`: OK.
+- `for f in assets/app.js assets/js/*.js sw.js tests/*.mjs; do node --check "$f"; done`: OK.
 - `node tests/layout.test.mjs`: 17 verificações (inclui cores CSS amplas, vínculo/sobrescrita de tipografia e normalização de tema/paleta): OK.
-- `node tests/smoke.mjs`: 43 verificações, incluindo painel Tema, seletor de cor, alinhamento por posição, passos por clique/toque, cobertura do CI, versionamento de cache e ausência de alça sobre o conteúdo: OK.
+- `node tests/pwa.test.mjs`: manifesto, 3 ícones, service worker e cache `?v=36` OK.
+- `node tests/smoke.mjs`: 43 verificações, incluindo painel Tema, seletor de cor, alinhamento por posição, passos por clique/toque, cobertura do CI, PWA instalável, versionamento de cache e ausência de alça sobre o conteúdo: OK.
 - `tests/mobile.mjs`: acrescenta teste dos `−`/`+` (clique, toque, toque com click e toque contínuo), seis alinhamentos contra o pai com valores numéricos, alinhamento contra irmão (base e centro), nove âncoras preservando a caixa, undo/redo pela âncora, fluxo do Tema (aplicar, atualizar vínculo, preservar sobrescrita) e abertura/validação/fechamento do seletor de cor. Requer Chrome; roda no CI.
 - Verificação auxiliar local (jsdom em `/tmp`, fora do repositório) confirmou: clique +/−, toque, toque+click sem duplicação, repetição ao segurar, seis botões de alinhamento com ícones, fluxo do Tema com sobrescrita preservada e seletor de cor abrindo/fechando.
