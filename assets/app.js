@@ -201,8 +201,7 @@ function overlayContext() {
     selectedId: state.selectedId,
     scale: state.scale,
     grid: state.grid,
-    preview: document.body.classList.contains("preview"),
-    onResizePointerDown
+    preview: document.body.classList.contains("preview")
   };
 }
 function renderOverlay() { renderOverlayView(overlayContext()); }
@@ -797,25 +796,6 @@ function onNodePointerDown(event) {
     limits: anchorLimits(res), snapshotTaken: false
   });
 }
-function onResizePointerDown(event) {
-  if (document.body.classList.contains("preview")) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const node = nodeById(event.currentTarget.dataset.resize);
-  if (!node || node.locked) return;
-  const res = resolvedOf(node.id);
-  if (!res) return;
-  const margin = Math.max(0, Number(node.style?.margin) || 0);
-  beginPointer(event, {
-    kind: "resize", id: node.id, pointerId: event.pointerId,
-    startClientX: event.clientX, startClientY: event.clientY,
-    startW: res.w, startH: res.h, startRelX: res.relX, startRelY: res.relY,
-    ax: res.ax, ay: res.ay,
-    limitW: Math.max(0, res.parentContent.w - 2 * margin),
-    limitH: Math.max(0, res.parentContent.h - 2 * margin),
-    snapshotTaken: false
-  });
-}
 window.addEventListener("pointermove", event => {
   const p = state.pointer;
   if (!p || p.pointerId !== event.pointerId) return;
@@ -828,35 +808,11 @@ window.addEventListener("pointermove", event => {
   }
   const node = nodeById(p.id);
   if (!node) return;
-  if (p.kind === "drag") {
-    const nx = p.startAnchorX + dx;
-    const ny = p.startAnchorY + dy;
-    node.position = node.position || { x: 0, y: 0 };
-    node.position.x = Math.round(clamp(state.snap ? snapValue(nx) : nx, p.limits.minX, p.limits.maxX) * 100) / 100;
-    node.position.y = Math.round(clamp(state.snap ? snapValue(ny) : ny, p.limits.minY, p.limits.maxY) * 100) / 100;
-  } else {
-    node.position = node.position || { x: 0, y: 0 };
-    if (Math.abs(dx) >= 2.5) {
-      if (node.width.mode !== "fixed") {
-        node.width = { mode: "fixed", value: Math.round(p.startW * 100) / 100, min: node.width.min ?? null, max: node.width.max ?? null };
-      }
-      const bounds = fixedBounds(node.width, p.limitW);
-      const target = p.startW + dx;
-      const value = clamp(state.snap ? snapValue(target) : target, bounds.min, bounds.max);
-      node.width.value = Math.round(value * 100) / 100;
-      node.position.x = Math.round((p.startRelX + p.ax * node.width.value) * 100) / 100;
-    }
-    if (Math.abs(dy) >= 2.5) {
-      if (node.height.mode !== "fixed") {
-        node.height = { mode: "fixed", value: Math.round(p.startH * 100) / 100, min: node.height.min ?? null, max: node.height.max ?? null };
-      }
-      const bounds = fixedBounds(node.height, p.limitH);
-      const target = p.startH + dy;
-      const value = clamp(state.snap ? snapValue(target) : target, bounds.min, bounds.max);
-      node.height.value = Math.round(value * 100) / 100;
-      node.position.y = Math.round((p.startRelY + p.ay * node.height.value) * 100) / 100;
-    }
-  }
+  const nx = p.startAnchorX + dx;
+  const ny = p.startAnchorY + dy;
+  node.position = node.position || { x: 0, y: 0 };
+  node.position.x = Math.round(clamp(state.snap ? snapValue(nx) : nx, p.limits.minX, p.limits.maxX) * 100) / 100;
+  node.position.y = Math.round(clamp(state.snap ? snapValue(ny) : ny, p.limits.minY, p.limits.maxY) * 100) / 100;
   settle();
   renderStage();
   updateSelectionSummary();

@@ -156,8 +156,12 @@ export function renderStageView(ctx) {
   }
 }
 
+function pillWidth(text) {
+  return Math.max(34, text.length * 6.3 + 12);
+}
+
 function appendPill(svg, cx, cy, text, dim, W, H) {
-  const width = Math.max(34, text.length * 6.3 + 12);
+  const width = pillWidth(text);
   const x = clamp(cx, width / 2 + 3, Math.max(width / 2 + 3, W - width / 2 - 3));
   const y = clamp(cy, 10, Math.max(10, H - 10));
   const rect = svgEl("rect", {
@@ -173,7 +177,7 @@ function appendPill(svg, cx, cy, text, dim, W, H) {
 }
 
 export function renderOverlayView(ctx) {
-  const { guides, selectionOverlay, project, resolved, selectedId, scale, grid, preview, onResizePointerDown } = ctx;
+  const { guides, selectionOverlay, project, resolved, selectedId, scale, grid, preview } = ctx;
   guides.replaceChildren();
   selectionOverlay.replaceChildren();
   if (preview) return;
@@ -216,37 +220,49 @@ export function renderOverlayView(ctx) {
     guides.append(svgEl("line", { x1: ax - tick, y1: pT, x2: ax + tick, y2: pT, class: "guide-cota" }));
     guides.append(svgEl("line", { x1: ax - tick, y1: ay, x2: ax + tick, y2: ay, class: "guide-cota" }));
   }
-  guides.append(svgEl("circle", { cx: ax, cy: ay, r: 3.5, class: "guide-anchor" }));
+  guides.append(svgEl("circle", { cx: ax, cy: ay, r: 2.2, class: "guide-anchor" }));
+
+  // Rótulos das cotas ficam fora da caixa selecionada para não cobrir o conteúdo.
+  const boxScreen = {
+    l: sx(res.x), t: sx(res.y),
+    r: sx(res.x + res.w), b: sx(res.y + res.h)
+  };
+  const halfH = 8;
+  const gap = 5;
+  const clampX = (cx, width) => clamp(cx, width / 2 + 3, Math.max(width / 2 + 3, W - width / 2 - 3));
+  const clampY = cy => clamp(cy, 10, Math.max(10, H - 10));
+  const overlapsBox = (cx, cy, width) =>
+    cx + width / 2 > boxScreen.l - 2 && cx - width / 2 < boxScreen.r + 2 &&
+    cy + halfH > boxScreen.t - 2 && cy - halfH < boxScreen.b + 2;
 
   const xText = `X ${fmtInt(res.anchorRelX)}`;
   const yText = `Y ${fmtInt(res.anchorRelY)}`;
-  const xLabelY = ay - 14 >= 12 ? ay - 14 : ay + 14;
-  appendPill(guides, (pL + ax) / 2, xLabelY, xText, true, W, H);
+  const xWidth = pillWidth(xText);
+  const xLabelX = clampX((pL + ax) / 2, xWidth);
+  let xLabelY = boxScreen.t - 11 >= 10 ? boxScreen.t - 11 : boxScreen.b + 11;
+  xLabelY = clampY(xLabelY);
+  if (overlapsBox(xLabelX, xLabelY, xWidth)) {
+    xLabelY = clampY(xLabelY < boxScreen.t ? boxScreen.b + 11 : boxScreen.t - 11);
+  }
+  appendPill(guides, xLabelX, xLabelY, xText, true, W, H);
 
-  const yLabelWidth = Math.max(34, yText.length * 6.3 + 12);
-  let yLabelX = ax + 8 + yLabelWidth / 2;
-  if (yLabelX + yLabelWidth / 2 > W - 3) yLabelX = ax - 8 - yLabelWidth / 2;
-  appendPill(guides, yLabelX, (pT + ay) / 2, yText, true, W, H);
+  const yWidth = pillWidth(yText);
+  let yLabelX = boxScreen.r + gap + yWidth / 2;
+  if (yLabelX + yWidth / 2 > W - 3) yLabelX = boxScreen.l - gap - yWidth / 2;
+  let yLabelY = clampY((pT + ay) / 2);
+  if (yLabelX - yWidth / 2 < 3) {
+    // Sem espaço lateral: empilha no lado oposto ao rótulo X.
+    yLabelX = clampX(boxScreen.l + yWidth / 2, yWidth);
+    yLabelY = xLabelY <= boxScreen.t ? clampY(boxScreen.b + 11) : clampY(boxScreen.t - 11);
+  }
+  appendPill(guides, yLabelX, yLabelY, yText, true, W, H);
 
-  // Caixa de seleção e alça de redimensionamento em pixels de tela (não escalam com o zoom).
+  // Caixa de seleção em pixels de tela (não escala com o zoom), sem alça sobre o conteúdo.
   const box = document.createElement("div");
   box.className = "selection-box";
   Object.assign(box.style, {
-    left: `${sx(res.x)}px`, top: `${sx(res.y)}px`,
+    left: `${boxScreen.l}px`, top: `${boxScreen.t}px`,
     width: `${sx(res.w)}px`, height: `${sx(res.h)}px`
   });
   selectionOverlay.append(box);
-
-  if (!node.locked) {
-    const handle = document.createElement("button");
-    handle.type = "button";
-    handle.className = "resize-handle";
-    handle.dataset.resize = node.id;
-    handle.setAttribute("aria-label", "Redimensionar elemento");
-    handle.title = "Redimensionar";
-    handle.style.left = `${clamp(sx(res.x + res.w) - 17, 17, Math.max(17, W - 17))}px`;
-    handle.style.top = `${clamp(sx(res.y + res.h) - 17, 17, Math.max(17, H - 17))}px`;
-    handle.addEventListener("pointerdown", onResizePointerDown);
-    selectionOverlay.append(handle);
-  }
 }
