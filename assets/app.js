@@ -3,17 +3,17 @@ import {
   normalizeColor, normalizeFamily, defaultProject, defaultTheme, makeNode, normalizeProject,
   isLegacySchema, anchorFrom, WEIGHTS, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS,
   applyTypographyStyle, typographyStyle, STATE_KEYS, STATE_LABELS
-} from "./js/model.js?v=39";
-import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=39";
-import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=39";
-import { ICON_PATHS, icon } from "./js/icons.js?v=39";
-import { buildPropertiesView } from "./js/props-view.js?v=39";
-import { buildThemeView } from "./js/theme-view.js?v=39";
-import { createColorPicker } from "./js/color-picker.js?v=39";
-import { parseColor, rgbaToHex } from "./js/color.js?v=39";
-import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=39";
-import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=39";
-import { registerPwa } from "./js/pwa.js?v=39";
+} from "./js/model.js?v=40";
+import { resolveLayout, settleProject, anchorLimits, fixedBounds } from "./js/layout.js?v=40";
+import { createDomMeasurer, ensureFonts } from "./js/measure.js?v=40";
+import { ICON_PATHS, icon } from "./js/icons.js?v=40";
+import { buildPropertiesView } from "./js/props-view.js?v=40";
+import { buildThemeView } from "./js/theme-view.js?v=40";
+import { createColorPicker } from "./js/color-picker.js?v=40";
+import { parseColor, rgbaToHex } from "./js/color.js?v=40";
+import { renderStageView, renderOverlayView } from "./js/stage-view.js?v=40";
+import { fmt, escapeHtml, TYPE_ICONS } from "./js/format.js?v=40";
+import { registerPwa } from "./js/pwa.js?v=40";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1420,6 +1420,9 @@ function createExample() {
 }
 
 async function boot() {
+  // Evita o "salto para cima" ao abrir: não restaura rolagem antiga da sessão.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.scrollTo(0, 0);
   hydrateIcons();
   const info = load();
   if (!info.hadStored) createExample();
@@ -1435,6 +1438,8 @@ async function boot() {
   renderAll();
   state.loaded = true;
   document.documentElement.dataset.ready = "1";
+  // Ajusta de novo quando as fontes locais terminarem de carregar (evita reflow/salto).
+  document.fonts?.ready?.then(() => requestAnimationFrame(fitStage)).catch(() => {});
 }
 
 registerPwa();

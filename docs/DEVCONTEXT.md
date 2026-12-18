@@ -405,3 +405,24 @@ de notificação (status bar) e a barra de navegação do celular têm de ficar 
   (fullscreen) no WebAPK do Chrome; o Android só troca o modo de exibição na primeira atualização
   do WebAPK (pode levar horas). Para refletir na hora, **remover o atalho instalado e reinstalar**,
   ou abrir no Chrome normal.
+
+## Ajustes de layout mobile — v3.1.7 (cache `?v=40`)
+Estado: publicado. Revisão de layout pedida pelo usuário (botões grandes demais, conteúdo fora da
+caixa, símbolo do radio estranho e "salto" ao abrir a página).
+
+- `assets/app.js` (`boot`): `history.scrollRestoration = "manual"` + `window.scrollTo(0,0)` na
+  abertura para o Chrome não restaurar rolagem antiga e "pular" a página; novo `fitStage` após
+  `document.fonts.ready` para evitar reflow/salto quando as fontes locais terminam de carregar.
+- `assets/styles.css`:
+  - **radio marcado**: o ponto central usa `left:50%;top:50%;transform:translate(-50%,-50%)` com
+    44% do tamanho — centralização garantida (antes, percentual com borda podia encostar na borda).
+  - **botões menores onde o conteúdo é pequeno**: catálogo 66→54 px (ícone 25→22), barra inferior
+    47→44, botões de ícone 38→36, barra de ferramentas 34→32, botões de alinhamento 40→38;
+    `line-height:1.25` no padrão de botão.
+  - **conteúdo nunca fora da caixa**: `overflow:hidden` + ellipsis nos rótulos de catálogo, barra
+    inferior e ferramentas; `min-width:0` na barra de ferramentas.
+  - **paleta pré-definida**: itens da paleta ganham `margin-top` para o botão `×` não sobrepor a
+    linha anterior; `×` menor (19 px) e alinhado (-6).
+- Marca `v3.1.7`, cache `?v=40` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`.
+- Validação local: `node --check`, `tests/layout.test.mjs` (21), `tests/pwa.test.mjs`, `tests/smoke.mjs`.
+  Ajustes puramente visuais; `tests/mobile.mjs` continua cobrindo o fluxo no CI.
