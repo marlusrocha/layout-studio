@@ -457,3 +457,7 @@ caixa, símbolo do radio estranho e "salto" ao abrir a página).
 - Marca `v3.1.7`, cache `?v=40` em `index.html`, imports ESM, `VERSION`/`CORE` do `sw.js`.
 - Validação local: `node --check`, `tests/layout.test.mjs` (21), `tests/pwa.test.mjs`, `tests/smoke.mjs`.
   Ajustes puramente visuais; `tests/mobile.mjs` continua cobrindo o fluxo no CI.
+
+
+## 2026-12-23 — Consulta temporária TIM
+Arquivos estáticos independentes planos-tim.png e planos-tim.html na raiz. O HTML esclarece limites dos benefícios da imagem. Atualizar ambos ao mudar a oferta. Editor v3.1.8 e cache v41 preservados.
